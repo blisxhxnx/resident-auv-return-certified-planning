@@ -153,8 +153,8 @@ select{background:#0d2234;color:var(--text);border:1px solid #23415a;border-radi
     </div>
     <div id="guide">
       <div class="gt">Dynamic obstacles</div>
-      <div class="gl"><b>&#9940; Block edge</b> (or key <b>E</b>): hover an edge to select &middot; click to close it &middot; click a closed edge to restore</div>
-      <div class="gl"><b>Click anywhere</b>: drop a flagged dynamic obstacle &middot; <b>click a flag</b> again: remove it</div>
+      <div class="gl"><b>Click an edge</b>: close that single edge (both directions) &middot; click a closed edge to restore it &middot; LPA* replans</div>
+      <div class="gl"><b>+ Add</b> (optional): place a round obstacle that blocks a whole area &middot; click a placed obstacle to remove it</div>
       <div class="gs"><span>Operator obstacles</span><b id="gObs">0</b></div>
       <div class="gs"><span>Closed edges (operator)</span><b id="gClosed">0</b></div>
       <div class="gs"><span>Impassable edges (all causes)</span><b id="gBlocked">0</b></div>
@@ -912,7 +912,7 @@ function updateGuide(){
   $('gObs').textContent=(st.obstacles.user.length+(st.closed_edges||[]).length);
   $('gClosed').textContent=(st.closed_edges||[]).length;
   $('gBlocked').textContent=st.blocked_edges.length+' of '+S.graph.edges.length;
-  $('gSel').textContent=S.selEdge? `${vlabel(S.selEdge.a)} \u2194 ${vlabel(S.selEdge.b)}` : (S.tool==='edge'? 'hover an edge':'-');
+  $('gSel').textContent=S.selEdge? `${vlabel(S.selEdge.a)} \u2194 ${vlabel(S.selEdge.b)}` : ((S.tool==='edge'||S.tool==='none')? 'hover an edge':'-');
   const p=st.plan; let ps='-';
   if(st.route.unreachable && !st.route.nodes.length) ps='NO VALID ROUTE - holding';
   else if(st.back_off_vertex!=null) ps='backing off to '+vlabel(st.back_off_vertex);
@@ -1021,7 +1021,7 @@ renderer.domElement.style.cursor='crosshair';
 renderer.domElement.addEventListener('pointermove', ev=>{
   const tip=$('tip'); if(!S.graph){return;} const p=pickWorld(ev);
   const vr0=renderer.domElement.getBoundingClientRect();
-  if(p && S.tool==='edge'){ const e=edgeAt(p.x,p.y); S.selEdge=e; showEdgeHover(e); updateGuide();
+  if(p && (S.tool==='edge' || S.tool==='none')){ const e=edgeAt(p.x,p.y); S.selEdge=e; showEdgeHover(e); updateGuide();
     if(!e){ tip.style.display='none'; return; }
     const closed=((S.state||{}).closed_edges||[]).some(c=>(c[0]===e.a&&c[1]===e.b)||(c[0]===e.b&&c[1]===e.a));
     tip.style.display='block'; tip.style.left=(ev.clientX-vr0.left+14)+'px'; tip.style.top=(ev.clientY-vr0.top+12)+'px';
@@ -1034,7 +1034,7 @@ renderer.domElement.addEventListener('pointermove', ev=>{
   if(p && S.tool==='none'){ const n=nearestNode(p.x,p.y);       // vertex coordinates on hover
     if(Math.hypot(p.x-n.x,p.y-n.y)<0.45){ const idx=n.gy*S.graph.W+n.gx, bl=(S.state.blocked_nodes||[]).indexOf(idx)>=0;
       tip.style.display='block'; tip.style.left=(ev.clientX-vr0.left+14)+'px'; tip.style.top=(ev.clientY-vr0.top+12)+'px';
-      tip.innerHTML=`<b>v(${n.gx},${n.gy})</b> &middot; ${regionName(idx)}<br>(${n.x.toFixed(1)}, ${n.y.toFixed(1)}) m &middot; ${bl?'<span style="color:#fda4af">blocked (inside obstacle zone)</span>':'free vertex'}<br><span style="color:#94a3b8">click to drop an obstacle here</span>`; }
+      tip.innerHTML=`<b>v(${n.gx},${n.gy})</b> &middot; ${regionName(idx)}<br>(${n.x.toFixed(1)}, ${n.y.toFixed(1)}) m &middot; ${bl?'<span style="color:#fda4af">blocked (inside obstacle zone)</span>':'free vertex'}<br><span style="color:#94a3b8">click a nearby edge to close it</span>`; }
     else tip.style.display='none';
     return; }
   if(!p || S.tool==='none'){ tip.style.display='none'; hover.visible=false; return; }
@@ -1049,15 +1049,12 @@ renderer.domElement.addEventListener('pointerup', async ev=>{
   if(!downAt) return; const moved=Math.hypot(ev.clientX-downAt.x, ev.clientY-downAt.y); downAt=null;
   if(moved>6 || ev.button!==0) return;
   const p=pickWorld(ev); if(!p) return;
-  if(S.tool==='none'){       // default: click anywhere -> dynamic obstacle; click an existing one -> remove it
+  if(S.tool==='none'){       // default: click a placed obstacle -> remove it; otherwise fall through to single-edge closure
     const hit=((S.state||{}).obstacles||{user:[]}).user.find(o=>Math.hypot(o.x-p.x,o.y-p.y)<=o.r+0.4);
     if(hit){ const res=await post('/api/obstacles',{op:'remove',id:hit.id});
-      toast(res.ok? `${hit.id.replace('obstacle_','OB')} removed &rarr; ${res.changed_edges} edge costs restored &rarr; LPA* replanned` : '<span style="color:#fda4af">'+(res.error||'Nothing removed')+'</span>'); }
-    else { const res=await post('/api/obstacles',{op:'add',x:p.x,y:p.y,radius:parseFloat($('radius').value)});
-      if(res.ok) toast(`&#128681; <b>${res.id.replace('obstacle_','OB')}</b> flagged at (${p.x.toFixed(1)}, ${p.y.toFixed(1)}) m near ${regionName(nearestNode(p.x,p.y).gy*S.graph.W+nearestNode(p.x,p.y).gx)} &rarr; ${res.blocked_vertices} vertices blocked`+(res.replanned?' &rarr; LPA* replanned':'')+(res.route_invalidated?' &middot; <span style="color:#fda4af">route invalidated</span>':''));
-      else toast('<span style="color:#fda4af">'+(res.error||'Could not place obstacle')+'</span>'); }
-    poll(true); return; }
-  if(S.tool==='edge'){ const e=edgeAt(p.x,p.y); if(!e){ toast('No graph edge under the cursor'); return; }
+      toast(res.ok? `${hit.id.replace('obstacle_','OB')} removed &rarr; ${res.changed_edges} edge costs restored &rarr; LPA* replanned` : '<span style="color:#fda4af">'+(res.error||'Nothing removed')+'</span>');
+      poll(true); return; } }
+  if(S.tool==='edge' || S.tool==='none'){ const e=edgeAt(p.x,p.y); if(!e){ toast('No graph edge under the cursor'); return; }
     const closed=((S.state||{}).closed_edges||[]).some(c=>(c[0]===e.a&&c[1]===e.b)||(c[0]===e.b&&c[1]===e.a));
     const res=await post('/api/edges',{op: closed?'unblock':'block', a:e.a, b:e.b});
     if(!res.ok) toast('<span style="color:#fda4af">'+(res.error||'Edge request failed')+'</span>');

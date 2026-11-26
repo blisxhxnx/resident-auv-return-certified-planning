@@ -133,7 +133,7 @@ show_filters = st.sidebar.toggle("Health-estimator comparison (PF vs Kalman vs R
 # =============================================================================== MAIN
 st.title("Resident AUV — Graph-Based Live Simulation")
 st.caption("Health-belief-conditioned, return-certified navigation · A* initial planning · LPA* incremental "
-           "replanning · click **+ Add** then click the graph to place an obstacle")
+           "replanning · click an edge to close it (LPA* replans) · **+ Add** places an area obstacle")
 
 st.iframe(svc.url, height=820)
 
