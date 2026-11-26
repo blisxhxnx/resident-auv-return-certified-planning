@@ -1,0 +1,16 @@
+# Core simulation, estimation, planning and experiments
+numpy>=1.24.0
+scipy>=1.10.0
+casadi>=3.6.0
+pyyaml>=6.0
+pandas>=2.0.0
+matplotlib>=3.7.0
+# Dashboard and live 3-D view
+streamlit>=1.30.0
+plotly>=5.18.0
+# 2-D live viewer (python run.py --live) and video recording (--record)
+pygame>=2.5.0
+opencv-python>=4.8.0
+# Tests
+pytest>=7.4.0
+# Optional, only for the earlier PyBullet pipeline demo: pip install -r auv_pipeline_project/requirements.txt

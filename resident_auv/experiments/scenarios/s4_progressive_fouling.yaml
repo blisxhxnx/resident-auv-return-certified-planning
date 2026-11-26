@@ -1,0 +1,53 @@
+name: "S4 — Progressive Actuator Fouling Across Mission"
+description: "Actuator effectiveness decays continuously due to marine biofouling and propeller entanglement. Tests particle filter jitter drift tracking and timely return decision before energy exhaustion."
+
+simulation:
+  dt: 0.1
+  total_time: 150.0
+  seed: 404
+  init_x: 2.0
+  init_y: 2.0
+  init_psi: 0.0
+  dock_x: 0.0
+  dock_y: 0.0
+  dock_radius: 1.2
+
+battery:
+  capacity_wh: 45.0
+  initial_soc: 0.90
+  reserve_fraction: 0.20
+  p_hotel: 25.0
+  k_thrust: 0.85
+
+current:
+  v_base_x: 0.18
+  v_base_y: 0.12
+  gust_tau: 10.0
+  gust_sigma: 0.05
+
+fault:
+  fault_type: "gradual"
+  onset_time: 15.0
+  primary_thruster: 2      # Thruster 3
+  severity: 0.35          # Deep degradation
+  fouling_rate: 0.012
+
+waypoints:
+  - [12.0, 4.0]
+  - [25.0, 7.0]
+  - [38.0, 9.0]
+  - [50.0, 8.0]
+
+structures:
+  - [18.0, 6.0, 1.5, "wellhead"]
+  - [32.0, 8.0, 1.5, "manifold"]
+
+dynamic_obstacles:
+  - id: "inspection_crawler"
+    radius: 1.4
+    x: 30.0
+    y: 2.0
+    vx: -0.10
+    vy: 0.20
+    motion_type: "constant_velocity"
+    active_from: 20.0

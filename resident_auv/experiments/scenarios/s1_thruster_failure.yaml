@@ -1,0 +1,51 @@
+name: "S1 — Partial Thruster Loss, Cross-Current, Crossing ROV"
+description: "Injects 50% partial loss on Thruster 3 under a strong cross-current while a survey ROV crosses the inspection corridor. Tests health-dependent collision margin expansion and return-feasibility gating."
+
+simulation:
+  dt: 0.1
+  total_time: 110.0
+  seed: 42
+  init_x: 2.0
+  init_y: 2.0
+  init_psi: 0.2
+  dock_x: 0.0
+  dock_y: 0.0
+  dock_radius: 1.2
+
+battery:
+  capacity_wh: 50.0
+  initial_soc: 0.95
+  reserve_fraction: 0.20
+  p_hotel: 25.0
+  k_thrust: 0.85
+
+current:
+  v_base_x: 0.20
+  v_base_y: 0.25
+  gust_tau: 8.0
+  gust_sigma: 0.06
+
+fault:
+  fault_type: "abrupt"
+  onset_time: 25.0
+  primary_thruster: 2      # Thruster 3
+  severity: 0.50
+
+waypoints:
+  - [12.0, 5.0]
+  - [25.0, 8.0]
+  - [38.0, 10.0]
+
+structures:
+  - [18.0, 7.0, 1.5, "wellhead"]
+  - [32.0, 11.0, 1.5, "manifold"]
+
+dynamic_obstacles:
+  - id: "crossing_rov"
+    radius: 1.5
+    x: 24.0
+    y: -4.0
+    vx: -0.05
+    vy: 0.40
+    motion_type: "constant_velocity"
+    active_from: 10.0

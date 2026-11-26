@@ -1,0 +1,31 @@
+# Bundled third-party libraries (install with: pip install -r requirements.txt)
+# Anchored to the top level so app/static/vendor/ (three.js for the 3-D view) is still committed.
+/vendor/
+
+# Documents: only README.md is published
+/reports/
+*.md
+!/README.md
+*.pdf
+*.docx
+*.pptx
+
+# Generated outputs (regenerate with run.py); the CSVs and the health-estimator
+# comparison data that the dashboard reads are kept.
+results/*.mp4
+results/*.png
+results/*.npz
+results/filter_comparison/*.png
+/*.png
+
+# Python / tooling caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

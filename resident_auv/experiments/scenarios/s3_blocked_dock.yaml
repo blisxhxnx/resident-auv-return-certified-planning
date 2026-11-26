@@ -1,0 +1,49 @@
+name: "S3 — Dock Approach Blocked with Shrinking Battery"
+description: "A surface vessel swinging tether or heavy ROV blocks the primary approach corridor to the docking station while energy reserve decreases. Tests HOLD, DETOUR, and early abort behaviors."
+
+simulation:
+  dt: 0.1
+  total_time: 85.0
+  seed: 303
+  init_x: 2.0
+  init_y: 2.0
+  init_psi: 0.0
+  dock_x: 0.0
+  dock_y: 0.0
+  dock_radius: 1.2
+
+battery:
+  capacity_wh: 35.0        # Constrained battery capacity
+  initial_soc: 0.80
+  reserve_fraction: 0.25
+  p_hotel: 25.0
+  k_thrust: 0.85
+
+current:
+  v_base_x: -0.10          # Opposing current on return
+  v_base_y: 0.05
+  gust_tau: 8.0
+  gust_sigma: 0.05
+
+fault:
+  fault_type: "abrupt"
+  onset_time: 20.0
+  primary_thruster: 3      # Thruster 4
+  severity: 0.60
+
+waypoints:
+  - [10.0, 4.0]
+  - [20.0, 6.0]
+
+structures:
+  - [12.0, 5.0, 1.2, "pipeline_support"]
+
+dynamic_obstacles:
+  - id: "blocking_tender_load"
+    radius: 2.0
+    x: 4.0
+    y: 10.0
+    vx: 0.0
+    vy: -0.15
+    motion_type: "constant_velocity"
+    active_from: 0.0

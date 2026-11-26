@@ -1,0 +1,27 @@
+scenario,method,runs,dock_success_count,dock_success_pct,dock_success_95ci,collision_count,collision_pct,collision_95ci,near_misses_total,min_clearance_mean_m,min_clearance_std_m,min_clearance_min_m,energy_used_mean_wh,energy_used_std_wh,margin_dock_mean_wh,margin_dock_std_wh,detection_delay_mean_s,health_rmse_mean,health_rmse_std,mean_latency_ms
+"S1 — Partial Thruster Loss, Cross-Current, Crossing ROV",b2_unaware_energy,5,4/5,80.0,"[37.6%, 96.4%]",0/5,0.0,"[0.0%, 43.4%]",0,1.5,0.1,1.4,15.65,1.16,21.85,1.16,1.12,0.1443,0.0339,41.47
+"S1 — Partial Thruster Loss, Cross-Current, Crossing ROV",b4_fixed_margin,5,0/5,0.0,"[0.0%, 43.4%]",0/5,0.0,"[0.0%, 43.4%]",0,2.8,0.08,2.75,15.26,0.37,22.24,0.37,1.68,0.0969,0.0039,25.58
+"S1 — Partial Thruster Loss, Cross-Current, Crossing ROV",b6_no_certificate,5,5/5,100.0,"[56.6%, 100.0%]",0/5,0.0,"[0.0%, 43.4%]",0,1.8,0.18,1.48,16.22,0.97,21.28,0.97,1.42,0.1552,0.04,43.24
+"S1 — Partial Thruster Loss, Cross-Current, Crossing ROV",conventional,5,3/5,60.0,"[23.1%, 88.2%]",0/5,0.0,"[0.0%, 43.4%]",0,2.94,0.09,2.82,15.0,1.88,22.5,1.88,1.34,0.1255,0.0066,20.85
+"S1 — Partial Thruster Loss, Cross-Current, Crossing ROV",proposed,5,4/5,80.0,"[37.6%, 96.4%]",0/5,0.0,"[0.0%, 43.4%]",0,1.54,0.12,1.42,15.99,1.27,21.51,1.27,1.42,0.1264,0.0096,12.0
+S2 — Ambiguous Thruster Fault and Nearby Obstacle,b2_unaware_energy,5,3/5,60.0,"[23.1%, 88.2%]",2/5,40.0,"[11.8%, 76.9%]",62,0.86,1.07,-0.47,15.8,1.87,26.2,1.87,3.3,0.1299,0.0194,51.15
+S2 — Ambiguous Thruster Fault and Nearby Obstacle,b4_fixed_margin,5,4/5,80.0,"[37.6%, 96.4%]",1/5,20.0,"[3.6%, 62.4%]",46,0.58,1.01,-0.8,18.66,0.73,23.34,0.73,1.04,0.1159,0.0111,40.78
+S2 — Ambiguous Thruster Fault and Nearby Obstacle,b5_no_probing,5,5/5,100.0,"[56.6%, 100.0%]",0/5,0.0,"[0.0%, 43.4%]",12,1.13,0.68,0.27,17.59,0.66,24.41,0.66,1.32,0.1102,0.0125,40.85
+S2 — Ambiguous Thruster Fault and Nearby Obstacle,b6_no_certificate,5,5/5,100.0,"[56.6%, 100.0%]",0/5,0.0,"[0.0%, 43.4%]",15,1.13,0.71,0.2,15.63,4.91,26.37,4.91,1.64,0.1115,0.0191,43.89
+S2 — Ambiguous Thruster Fault and Nearby Obstacle,conventional,5,2/5,40.0,"[11.8%, 76.9%]",3/5,60.0,"[23.1%, 88.2%]",124,-0.14,1.57,-1.49,19.53,1.02,22.47,1.02,0.86,0.1549,0.0177,39.31
+S2 — Ambiguous Thruster Fault and Nearby Obstacle,proposed,5,5/5,100.0,"[56.6%, 100.0%]",0/5,0.0,"[0.0%, 43.4%]",12,1.13,0.68,0.27,17.59,0.66,24.41,0.66,1.32,0.1116,0.0154,40.57
+S3 — Dock Approach Blocked with Shrinking Battery,b2_unaware_energy,5,5/5,100.0,"[56.6%, 100.0%]",0/5,0.0,"[0.0%, 43.4%]",0,1.68,0.05,1.61,7.22,2.26,12.03,2.26,1.66,0.1049,0.0094,49.65
+S3 — Dock Approach Blocked with Shrinking Battery,b4_fixed_margin,5,1/5,20.0,"[3.6%, 62.4%]",0/5,0.0,"[0.0%, 43.4%]",0,2.79,0.04,2.75,8.59,0.38,10.66,0.38,3.46,0.0646,0.0048,42.92
+S3 — Dock Approach Blocked with Shrinking Battery,b6_no_certificate,5,5/5,100.0,"[56.6%, 100.0%]",0/5,0.0,"[0.0%, 43.4%]",0,1.74,0.07,1.65,6.99,0.64,12.26,0.64,1.96,0.1172,0.0257,44.83
+S3 — Dock Approach Blocked with Shrinking Battery,conventional,5,0/5,0.0,"[0.0%, 43.4%]",0/5,0.0,"[0.0%, 43.4%]",0,2.79,0.06,2.7,6.29,0.4,12.96,0.4,3.18,0.0692,0.0012,47.26
+S3 — Dock Approach Blocked with Shrinking Battery,proposed,5,5/5,100.0,"[56.6%, 100.0%]",0/5,0.0,"[0.0%, 43.4%]",0,1.74,0.07,1.65,7.06,0.66,12.19,0.66,2.44,0.101,0.0124,41.29
+S4 — Progressive Actuator Fouling Across Mission,b2_unaware_energy,5,5/5,100.0,"[56.6%, 100.0%]",0/5,0.0,"[0.0%, 43.4%]",0,1.56,0.16,1.4,18.31,1.42,13.19,1.42,11.3,0.1376,0.0483,35.45
+S4 — Progressive Actuator Fouling Across Mission,b4_fixed_margin,5,5/5,100.0,"[56.6%, 100.0%]",0/5,0.0,"[0.0%, 43.4%]",0,2.83,0.04,2.79,20.15,1.56,11.35,1.56,16.74,0.1092,0.0192,45.06
+S4 — Progressive Actuator Fouling Across Mission,b6_no_certificate,5,5/5,100.0,"[56.6%, 100.0%]",0/5,0.0,"[0.0%, 43.4%]",0,1.78,0.27,1.48,21.07,1.4,10.43,1.4,15.92,0.1348,0.043,48.56
+S4 — Progressive Actuator Fouling Across Mission,conventional,5,5/5,100.0,"[56.6%, 100.0%]",0/5,0.0,"[0.0%, 43.4%]",0,2.84,0.02,2.82,20.89,0.82,10.61,0.82,17.6,0.1212,0.014,47.02
+S4 — Progressive Actuator Fouling Across Mission,proposed,5,5/5,100.0,"[56.6%, 100.0%]",0/5,0.0,"[0.0%, 43.4%]",0,1.68,0.03,1.65,19.28,1.33,12.22,1.33,15.92,0.1167,0.0381,49.22
+S5 — Multiple Dynamic Obstacles at Asymmetric Speeds,b2_unaware_energy,5,5/5,100.0,"[56.6%, 100.0%]",0/5,0.0,"[0.0%, 43.4%]",0,1.01,0.34,0.55,15.99,2.74,25.26,2.74,0.96,0.1535,0.0229,22.36
+S5 — Multiple Dynamic Obstacles at Asymmetric Speeds,b4_fixed_margin,5,3/5,60.0,"[23.1%, 88.2%]",0/5,0.0,"[0.0%, 43.4%]",0,2.14,0.04,2.09,19.72,1.49,21.53,1.49,1.18,0.1642,0.0224,21.98
+S5 — Multiple Dynamic Obstacles at Asymmetric Speeds,b6_no_certificate,5,5/5,100.0,"[56.6%, 100.0%]",0/5,0.0,"[0.0%, 43.4%]",0,0.94,0.12,0.82,20.42,2.36,20.83,2.36,1.56,0.1507,0.0354,25.4
+S5 — Multiple Dynamic Obstacles at Asymmetric Speeds,conventional,5,4/5,80.0,"[37.6%, 96.4%]",0/5,0.0,"[0.0%, 43.4%]",0,1.57,0.53,0.89,16.04,6.65,25.21,6.65,0.92,0.1634,0.0415,19.9
+S5 — Multiple Dynamic Obstacles at Asymmetric Speeds,proposed,5,5/5,100.0,"[56.6%, 100.0%]",0/5,0.0,"[0.0%, 43.4%]",0,1.04,0.11,0.86,17.14,3.35,24.11,3.35,1.04,0.1683,0.0253,18.44

@@ -1,0 +1,21 @@
+scenario,estimator,rmse_all,rmse_faulty_post,convergence_s,false_alarm_pct,lower_bound_coverage_pct,invalid_bound_pct,ms_per_update
+S1 abrupt (T3 to 50%),Bootstrap PF (standard SIR),0.132,0.141,2.1,11.615,98.975,0.0,0.38
+S1 abrupt (T3 to 50%),Kalman filter (EKF/UKF),0.13,0.152,1.72,10.95,99.165,57.971,0.078
+S1 abrupt (T3 to 50%),Proposed PF (ours),0.132,0.142,2.06,11.863,99.036,0.0,0.417
+S1 abrupt (T3 to 50%),RLS (forgetting 0.98),0.122,0.142,6.6,8.904,97.118,35.483,0.077
+"S2 ambiguous (T3 55%, T1 75%)",Bootstrap PF (standard SIR),0.116,0.132,6.06,3.215,96.608,0.0,0.377
+"S2 ambiguous (T3 55%, T1 75%)",Kalman filter (EKF/UKF),0.109,0.126,5.7,2.202,97.897,52.303,0.075
+"S2 ambiguous (T3 55%, T1 75%)",Proposed PF (ours),0.114,0.13,6.16,2.387,97.2,0.0,0.422
+"S2 ambiguous (T3 55%, T1 75%)",RLS (forgetting 0.98),0.11,0.144,10.12,1.942,93.848,34.417,0.085
+S3 abrupt (T4 to 60%),Bootstrap PF (standard SIR),0.093,0.072,2.88,4.503,98.823,0.0,0.382
+S3 abrupt (T4 to 60%),Kalman filter (EKF/UKF),0.084,0.066,2.38,3.993,99.247,72.266,0.076
+S3 abrupt (T4 to 60%),Proposed PF (ours),0.092,0.07,2.7,4.756,98.893,0.0,0.399
+S3 abrupt (T4 to 60%),RLS (forgetting 0.98),0.081,0.076,4.06,2.513,96.955,53.099,0.078
+S4 gradual fouling (T3 to 35%),Bootstrap PF (standard SIR),0.111,0.065,0.1,10.034,99.795,0.0,0.371
+S4 gradual fouling (T3 to 35%),Kalman filter (EKF/UKF),0.106,0.069,0.1,9.762,99.865,60.475,0.078
+S4 gradual fouling (T3 to 35%),Proposed PF (ours),0.11,0.062,0.1,10.712,99.906,0.0,0.411
+S4 gradual fouling (T3 to 35%),RLS (forgetting 0.98),0.101,0.059,0.1,8.59,97.113,37.074,0.076
+S5 abrupt (T3 to 50%),Bootstrap PF (standard SIR),0.17,0.168,2.375,17.478,99.096,0.0,0.377
+S5 abrupt (T3 to 50%),Kalman filter (EKF/UKF),0.169,0.183,3.08,17.172,99.478,53.71,0.081
+S5 abrupt (T3 to 50%),Proposed PF (ours),0.171,0.174,4.24,18.002,99.243,0.0,0.437
+S5 abrupt (T3 to 50%),RLS (forgetting 0.98),0.166,0.193,5.62,16.527,97.695,35.433,0.078

@@ -1,0 +1,51 @@
+name: "S2 — Ambiguous Thruster Fault and Nearby Obstacle"
+description: "Injects an ambiguous two-thruster fault signature with a nearby obstacle. Tests that the planner strictly prioritizes obstacle avoidance over active probing, only permitting diagnostic excitation once safe clearance is restored."
+
+simulation:
+  dt: 0.1
+  total_time: 130.0
+  seed: 102
+  init_x: 2.0
+  init_y: 2.0
+  init_psi: 0.1
+  dock_x: 0.0
+  dock_y: 0.0
+  dock_radius: 1.2
+
+battery:
+  capacity_wh: 60.0
+  initial_soc: 0.90
+  reserve_fraction: 0.20
+  p_hotel: 25.0
+  k_thrust: 0.85
+
+current:
+  v_base_x: 0.15
+  v_base_y: 0.10
+  gust_tau: 6.0
+  gust_sigma: 0.04
+
+fault:
+  fault_type: "ambiguous"
+  onset_time: 20.0
+  primary_thruster: 2      # Thruster 3
+  secondary_thruster: 0    # Thruster 1
+  severity: 0.55
+
+waypoints:
+  - [14.0, 6.0]
+  - [28.0, 10.0]
+  - [45.0, 8.0]
+
+structures:
+  - [20.0, 8.0, 1.8, "wellhead"]
+
+dynamic_obstacles:
+  - id: "patrol_uuv"
+    radius: 1.8
+    x: 18.0
+    y: 1.0
+    vx: 0.0
+    vy: 0.35
+    motion_type: "constant_velocity"
+    active_from: 12.0

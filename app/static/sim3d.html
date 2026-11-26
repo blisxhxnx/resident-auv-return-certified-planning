@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resident AUV Live Graph Simulation</title>
+<style>
+:root{
+  --bg:#04111c; --panel:rgba(8,20,33,.92); --line:#1c3448; --text:#dbe7f3; --muted:#8aa0b6; --dim:#5b7187;
+  --cyan:#22d3ee; --violet:#d17cf5; --green:#34d399; --amber:#f59e0b; --red:#f05252; --blue:#60a5fa;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font:13px/1.35 "Segoe UI",Roboto,system-ui,sans-serif;overflow:hidden}
+#app{display:grid;grid-template-rows:auto 1fr auto;grid-template-columns:1fr;height:100vh}
+#toolbar{grid-column:1/3;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:7px 10px;background:#071827;border-bottom:1px solid var(--line)}
+.grp{display:flex;gap:4px;align-items:center}
+.grp .lbl{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-right:2px}
+button,.chip{background:#0d2234;color:var(--text);border:1px solid #23415a;border-radius:6px;padding:4px 9px;font-size:12px;cursor:pointer;white-space:nowrap}
+button:hover,.chip:hover{border-color:#3b6b8f}
+button:disabled{opacity:.4;cursor:default}
+button.on,.chip.on{background:#123a52;border-color:var(--cyan);color:#e6fbff}
+button.primary{background:#0e4a3a;border-color:#1f8a6a}
+#bStart{min-width:92px;text-align:left}   /* Start/Resume label change must not shift the toolbar */
+button.warn.on{background:#4a1d10;border-color:var(--amber);color:#ffe8c7}
+button.danger.on{background:#4a1018;border-color:var(--red);color:#ffd7dc}
+select{background:#0d2234;color:var(--text);border:1px solid #23415a;border-radius:6px;padding:3px 4px;font-size:12px}
+#viewport{position:relative;overflow:hidden;min-height:0}
+#viewport canvas{display:block;width:100%;height:100%}
+#panel{position:absolute;top:0;right:0;bottom:0;width:300px;z-index:30;overflow-y:auto;border-left:1px solid var(--line);background:rgba(6,21,35,.96);padding:8px;display:flex;flex-direction:column;gap:8px;transform:translateX(102%);transition:transform .25s ease}
+#panel.open{transform:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
+.card h3{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:#7dd3fc;font-weight:700;margin-bottom:7px;display:flex;justify-content:space-between;align-items:center}
+.row{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+.row .k{color:var(--muted)}
+.row .v{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.04em}
+.cert{border-radius:7px;padding:8px 10px;margin-bottom:6px;font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px}
+.cert.ok{background:rgba(16,120,80,.25);border:1px solid #1f9f6f;color:#a7f3d0}
+.cert.bad{background:rgba(150,25,35,.28);border:1px solid #c2414b;color:#fecdd3}
+.cert.off{background:rgba(90,90,90,.2);border:1px solid #555;color:#ccc}
+.cert small{display:block;font-weight:500;font-size:11px;opacity:.85}
+.bar{position:relative;height:9px;background:#0b2131;border-radius:5px;overflow:hidden;border:1px solid #17324a}
+.bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.bar>b{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff}
+.thr{display:grid;grid-template-columns:86px 1fr 40px;gap:6px;align-items:center;padding:3px 0}
+.thr .n{font-size:11px;color:var(--muted)}
+.thr .n.fault{color:#ff9aa2;font-weight:700}
+.thr .pct{text-align:right;font-variant-numeric:tabular-nums;font-size:12px}
+.sens{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pill{font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid #2a4a63;color:var(--muted)}
+.pill.ok{border-color:#1f8a6a;color:#9ff0d0}
+.pill.bad{border-color:#d9822b;color:#ffd29b;background:rgba(217,130,43,.12)}
+#events{grid-column:1;background:#061320;border-top:1px solid var(--line);padding:5px 10px;height:88px;overflow:hidden;font-size:12px}
+#events div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 0;color:var(--muted)}
+#events div b{color:var(--text);font-weight:600;margin-right:6px;font-variant-numeric:tabular-nums}
+.ek-lpa{color:#f0c3ff!important}.ek-astar{color:#a5f3fc!important}.ek-alarm{color:#fda4af!important}
+.ek-fault{color:#fcd34d!important}.ek-health{color:#fde68a!important}.ek-mode{color:#bfdbfe!important}
+.ek-success{color:#86efac!important}.ek-obstacle{color:#fdba74!important}
+#hud{position:absolute;left:10px;top:10px;display:flex;gap:8px;align-items:center;pointer-events:none}
+#hud .box{background:rgba(4,17,28,.80);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12.5px;backdrop-filter:blur(3px)}
+#modeBadge{font-size:13px}
+#banner{position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:8px 14px;border-radius:8px;font-weight:700;font-size:13px;display:none;pointer-events:none;text-align:center;max-width:70%}
+#banner.lpa{background:rgba(110,30,140,.88);border:1px solid #d17cf5;color:#fbeaff}
+#banner.astar{background:rgba(10,90,110,.88);border:1px solid #22d3ee;color:#e6fdff}
+#banner.alarm{background:rgba(140,20,30,.9);border:1px solid #f05252;color:#ffe4e6}
+#banner.ok{background:rgba(10,100,70,.9);border:1px solid #34d399;color:#e7fff5}
+#legend{position:absolute;right:10px;bottom:10px;background:rgba(4,17,28,.84);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:11px;max-width:250px;backdrop-filter:blur(3px)}
+#legend .items{gap:2px!important}
+#legend .t{display:flex;justify-content:space-between;cursor:pointer;color:var(--muted);font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:10.5px}
+#legend .items{margin-top:5px;display:grid;grid-template-columns:1fr;gap:3px}
+#legend .it{display:flex;align-items:center;gap:7px}
+#legend .sw{width:18px;height:4px;border-radius:2px;flex:none}
+#legend .dot{width:9px;height:9px;border-radius:50%;flex:none;margin:0 4px}
+#legend .ring{width:10px;height:10px;border-radius:50%;border:2px solid;flex:none;margin:0 3px;display:inline-block}
+#legend .lg{color:#7dd3fc;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;margin-top:5px}
+#legend .note{color:var(--dim);font-size:10.5px;margin-top:5px;line-height:1.3}
+#guide{position:absolute;left:10px;bottom:10px;background:rgba(4,17,28,.84);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:11px;width:262px;backdrop-filter:blur(3px)}
+#guide .gt{color:#7dd3fc;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+#guide .gl{color:var(--muted);line-height:1.35;margin-bottom:3px} #guide .gl b{color:var(--text);font-weight:600}
+#guide .gs{display:flex;justify-content:space-between;gap:8px;padding:1px 0;color:var(--muted)} #guide .gs b{color:var(--text);font-variant-numeric:tabular-nums}
+#tip{position:absolute;pointer-events:none;background:rgba(4,17,28,.92);border:1px solid #2a4a63;border-radius:6px;padding:4px 7px;font-size:11.5px;display:none;white-space:nowrap}
+#toast{position:absolute;left:50%;transform:translateX(-50%);bottom:52px;background:rgba(4,17,28,.92);border:1px solid #2a4a63;border-radius:8px;padding:7px 11px;font-size:12px;display:none;max-width:420px}
+#err{position:absolute;inset:auto 10px 10px auto;color:#fecaca;display:none}
+.toolhint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(120,50,10,.85);border:1px solid #f59e0b;color:#fff3e0;border-radius:8px;padding:5px 12px;font-size:12px;display:none;pointer-events:none}
+@media (max-width:900px){#app{grid-template-columns:1fr;grid-template-rows:auto 60vh auto auto}#events{grid-column:1}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toolbar">
+    <div class="grp"><span class="lbl">Sim</span>
+      <button id="bStart" class="primary">&#9654; Start</button>
+      <button id="bPause">&#10074;&#10074; Pause</button>
+      <button id="bReset">&#10227; Reset</button>
+    </div>
+    <div class="grp"><span class="lbl">Speed</span>
+      <button class="spd" data-v="0.5">0.5&times;</button><button class="spd" data-v="1">1&times;</button>
+      <button class="spd" data-v="2">2&times;</button><button class="spd" data-v="4">4&times;</button>
+      <button class="spd" data-v="8">8&times;</button>
+    </div>
+    <div class="grp"><span class="lbl">Obstacle</span>
+      <button id="tAdd" class="warn">+ Add (click)</button>
+      <button id="tRemove" class="danger">&minus; Remove (click)</button>
+      <button id="tEdge" class="danger" title="Close / restore individual graph edges (key E)">&#9940; Block edge</button>
+      <select id="radius" title="Obstacle radius"><option value="1.0">r 1.0 m</option><option value="1.5" selected>r 1.5 m</option><option value="2.0">r 2.0 m</option><option value="2.5">r 2.5 m</option></select>
+      <button id="bClear">Clear all</button>
+    </div>
+    <div class="grp"><span class="lbl">Show</span>
+      <span class="chip on" data-layer="nodes">Nodes</span><span class="chip on" data-layer="edges">Edges</span><span class="chip on" data-layer="ids" title="Small vertex IDs (gx,gy) near the AUV and along the route">Vertex IDs</span>
+      <span class="chip on" data-layer="path">Planned path</span><span class="chip on" data-layer="trail" title="Edges the AUV has actually travelled">Travelled</span><span class="chip on" data-layer="graphwalk" title="Draw the AUV at its position on the graph (projection of the simulated vehicle onto the current edge). Off = raw physical pose.">AUV on graph</span><span class="chip" data-layer="explored">Explored</span>
+      <span class="chip on" data-layer="ret">Return route</span><span class="chip on" data-layer="zones">Area names</span><span class="chip" data-layer="truth" title="Simulator ground truth (evaluation only); with 'AUV on graph' it also shows the raw physical position (yellow dot)">Sim truth</span>
+    </div>
+    <div class="grp"><button id="bPanel" title="Return certificate, health, battery and planner details">&#9776; Telemetry</button></div>
+    <div class="grp"><span class="lbl">View</span>
+      <button class="cam on" data-cam="overview">Overview</button><button class="cam" data-cam="top">Top</button><button class="cam" data-cam="follow">Follow AUV</button>
+    </div>
+  </div>
+
+  <div id="viewport">
+    <div id="hud">
+      <div class="box"><span id="modeBadge" class="badge">MISSION</span></div>
+      <div class="box" id="hudTime">t = 0.0 s</div>
+      <div class="box" id="hudLeg">Leg: -</div>
+      <div class="box" id="hudNav">Vertex -</div>
+    </div>
+    <div id="banner"></div>
+    <div id="legend">
+      <div class="t" id="legendT"><span>Legend</span><span id="legendArrow">&#9662;</span></div>
+      <div class="items" id="legendItems">
+        <div class="lg">Graph (planner's NavigationGraph)</div>
+        <div class="it"><span class="dot" style="background:#8ad8ec"></span>Vertex &middot; small label = ID (gx,gy)</div>
+        <div class="it"><span class="sw" style="background:#5cc7e0"></span>Edge = 2 directed edges (costs differ with current)</div>
+        <div class="it"><span class="dot" style="background:#ff4d4d"></span><b style="color:#ff6b6b;margin-left:-4px">&#10005;</b>Blocked vertex / <span class="sw" style="background:#ff4d4d;width:12px;margin:0 2px"></span>edge</div>
+        <div class="it"><span class="dot" style="background:#f59e0b"></span>Explored A* &middot; <span class="dot" style="background:#b58cf0"></span>LPA* re-expanded</div>
+        <div class="lg">Routes</div>
+        <div class="it"><span class="sw" style="background:#22d3ee;height:5px"></span>Current planned route (A*) &#9654;</div>
+        <div class="it"><span class="dot" style="background:#fde047"></span>S &rarr; <span class="dot" style="background:#22d3ee"></span>1, 2, 3 &hellip; &rarr; <span class="dot" style="background:#fff"></span>G : path vertices in order</div>
+        <div class="it"><span class="sw" style="background:#fff;height:6px;opacity:.7"></span>Edge being traversed now</div>
+        <div class="it"><span class="ring" style="border-color:#fde047;background:#d99a12"></span>AUV drawn on its current graph edge (projection of the simulated vehicle)</div>
+        <div class="it"><span class="sw" style="background:#fbbf24;height:4px;opacity:.8"></span>Travelled path (vertices actually passed)</div>
+        <div class="it"><span class="sw" style="background:#d17cf5;height:5px"></span>Replanned route (LPA*) &#9654;</div>
+        <div class="it"><span class="sw" style="background:repeating-linear-gradient(90deg,#f05252 0 6px,transparent 6px 9px)"></span>Invalidated route</div>
+        <div class="it"><span class="sw" style="background:#ff2d2d;height:5px"></span>Closed edge (operator obstacle)</div>
+        <div class="it"><span class="sw" style="background:repeating-linear-gradient(90deg,#fff 0 3px,transparent 3px 6px)"></span>Final approach, vertex &rarr; exact waypoint (off-graph)</div>
+        <div class="it"><span class="sw" style="background:repeating-linear-gradient(90deg,#34d399 0 5px,transparent 5px 8px)"></span>Certified return route (certificate's 1.5 m A* grid)</div>
+        <div class="lg">Markers</div>
+        <div class="it"><span class="ring" style="border-color:#fde047"></span>AUV vertex &middot; <span class="ring" style="border-color:#fff"></span>Goal vertex</div>
+        <div class="it"><span class="dot" style="background:#f97316"></span>Placed obstacle &middot; <span class="dot" style="background:#facc15"></span>Moving ROV</div>
+        <div class="lg">Vertex regions (each vertex is a named location)</div>
+        <div id="regionLegend"></div>
+        <div class="note" id="qualityNote"></div>
+      </div>
+    </div>
+    <div id="guide">
+      <div class="gt">Dynamic obstacles</div>
+      <div class="gl"><b>&#9940; Block edge</b> (or key <b>E</b>): hover an edge to select &middot; click to close it &middot; click a closed edge to restore</div>
+      <div class="gl"><b>Click anywhere</b>: drop a flagged dynamic obstacle &middot; <b>click a flag</b> again: remove it</div>
+      <div class="gs"><span>Operator obstacles</span><b id="gObs">0</b></div>
+      <div class="gs"><span>Closed edges (operator)</span><b id="gClosed">0</b></div>
+      <div class="gs"><span>Impassable edges (all causes)</span><b id="gBlocked">0</b></div>
+      <div class="gs"><span>Selected edge</span><b id="gSel">-</b></div>
+      <div class="gs"><span>Planning status</span><b id="gPlan">-</b></div>
+    </div>
+    <div id="tip"></div>
+    <div id="toast"></div>
+    <div class="toolhint" id="toolhint"></div>
+    <div id="err"></div>
+  </div>
+
+  <div id="panel">
+    <div class="card">
+      <h3>Return certification <span id="certAlg" style="font-weight:500;text-transform:none;letter-spacing:0"></span></h3>
+      <div id="certBox" class="cert off">-</div>
+      <div class="row"><span class="k">Available energy (above reserve)</span><span class="v" id="cAvail">-</span></div>
+      <div class="row"><span class="k">Predicted return energy</span><span class="v" id="cRet">-</span></div>
+      <div class="row"><span class="k">Energy margin</span><span class="v" id="cMargin">-</span></div>
+      <div class="row"><span class="k" title="Surface clearance along the certified return route to map structures and sonar tracks">Min. clearance on return route</span><span class="v" id="cClear">-</span></div>
+      <div class="row"><span class="k">Return ETA</span><span class="v" id="cEta">-</span></div>
+    </div>
+    <div class="card">
+      <h3>Vehicle health <span id="hSigma" style="font-weight:500;text-transform:none;letter-spacing:0"></span></h3>
+      <div id="thrusters"></div>
+      <div style="font-size:11px;color:var(--dim);margin-top:2px">Bar: belief mean &middot; white tick: 5th percentile (used for planning)<span id="truthNote"></span></div>
+      <div class="sens" id="sensors"></div>
+    </div>
+    <div class="card">
+      <h3>Battery &amp; energy</h3>
+      <div class="bar" style="height:12px"><i id="socBar" style="background:linear-gradient(90deg,#10b981,#34d399)"></i><b id="resTick" style="background:#f59e0b"></b></div>
+      <div class="row"><span class="k">State of charge</span><span class="v" id="bSoc">-</span></div>
+      <div class="row"><span class="k">Remaining / reserve</span><span class="v" id="bRem">-</span></div>
+      <div class="row"><span class="k">Power draw</span><span class="v" id="bPow">-</span></div>
+      <div class="row"><span class="k">Mission + return needs</span><span class="v" id="bReq">-</span></div>
+      <div class="row"><span class="k">Mission feasible</span><span class="v" id="bFeas">-</span></div>
+    </div>
+    <div class="card">
+      <h3>Graph planner <span id="pCounts" style="font-weight:500;text-transform:none;letter-spacing:0"></span></h3>
+      <div class="row"><span class="k">Last planning event</span><span class="v" id="pAlg">-</span></div>
+      <div class="row"><span class="k">Trigger</span><span class="v" id="pReason" style="max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">-</span></div>
+      <div class="row"><span class="k">Vertices expanded</span><span class="v" id="pExp">-</span></div>
+      <div class="row"><span class="k">Affected vertices / edges</span><span class="v" id="pAff">-</span></div>
+      <div class="row"><span class="k">Planning time</span><span class="v" id="pTime">-</span></div>
+      <div class="row"><span class="k">Route energy cost</span><span class="v" id="pCost">-</span></div>
+      <div class="row"><span class="k">Blocked vertices</span><span class="v" id="pBlocked">-</span></div>
+      <div class="row"><span class="k">Obstacle inflation / d<sub>safe</sub></span><span class="v" id="pInfl">-</span></div>
+    </div>
+  </div>
+  <div id="events"></div>
+</div>
+
+<script src="static/vendor/three.min.js"></script>
+<script src="static/vendor/OrbitControls.js"></script>
+<script>
+"use strict";
+const NAV_H = 3.0;                      // Navigation (graph) plane height above seabed, metres
+const C = {
+  node:0xa6e3f5, nodeBlocked:0xff4d4d, nodeExplA:0xf59e0b, nodeExplL:0xb58cf0, nodeRoute:0xffffff,
+  edge:[0.40,0.88,1.0], edgeDiag:[0.30,0.70,0.86], edgeBlocked:[1.0,0.26,0.28],
+  astar:0x22d3ee, lpa:0xd17cf5, invalid:0xf05252, ret:0x34d399, retBad:0xf87171
+};
+const MODE_COL = {MISSION:'#2563eb',AVOID:'#d97706',PROBE:'#7c3aed',HOLD:'#ea580c',DETOUR:'#db2777',RETURN:'#059669'};
+const S = { graph:null, version:-1, state:null, layers:{nodes:true,edges:true,ids:true,path:true,trail:true,graphwalk:true,explored:false,ret:true,zones:true,truth:false},
+  tool:'none', cam:'overview', lastPlanKey:'', lastRouteKey:'', lastEdgeKey:'', lastRetKey:'', lastInvKey:'', lastObsKey:'', lastMovKey:'' };
+try{ const saved = JSON.parse(localStorage.getItem('auvLayers3')||'null'); if(saved) Object.assign(S.layers, saved);}catch(e){}
+
+// ------------------------------------------------------------------ three.js setup
+const vp = document.getElementById('viewport');
+const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
+renderer.outputEncoding = THREE.LinearEncoding;   // colours display exactly as authored (no gamma lift / washed-out look)
+vp.prepend(renderer.domElement);
+// Rendering quality: software WebGL (no GPU) gets a lite scene so the browser never starves the simulation process
+const QUALITY = { lite:false, renderer:'', frameMs:24, ema:16, slow:0 };
+try{ const gl=renderer.getContext(); const ext=gl.getExtension('WEBGL_debug_renderer_info');
+  QUALITY.renderer = ext? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
+  if(/swiftshader|llvmpipe|software|basic render/i.test(QUALITY.renderer)) { QUALITY.lite=true; QUALITY.frameMs=100; renderer.setPixelRatio(0.6); }
+}catch(e){}
+const scene = new THREE.Scene();
+(function(){ // vertical water-column gradient (lighter towards the surface)
+  const c=document.createElement('canvas'); c.width=4; c.height=256; const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,256); g.addColorStop(0,'#127a96'); g.addColorStop(0.2,'#0a4f75'); g.addColorStop(0.5,'#072f52'); g.addColorStop(1,'#020b18');
+  x.fillStyle=g; x.fillRect(0,0,4,256); const t=new THREE.CanvasTexture(c); scene.background=t; })();
+scene.fog = new THREE.FogExp2(0x0b3a5e, 0.0115);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 600);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = Math.PI*0.495; controls.minDistance = 5; controls.maxDistance = 160;
+scene.add(new THREE.HemisphereLight(0xa9d4e4, 0x3a2e1e, 0.62));     // aqua sky light, warm sand bounce
+const sun = new THREE.DirectionalLight(0xfff6e6, 0.78); sun.position.set(-15,70,20); scene.add(sun);   // filtered daylight from the surface
+const fill = new THREE.DirectionalLight(0x2f8fc0, 0.22); fill.position.set(30,20,-30); scene.add(fill);
+const envRoot = new THREE.Group(); scene.add(envRoot);       // decorative scenery (seabed, reef, kelp, light shafts)
+const swayUniform = { value: 0 };                             // shared time uniform for vegetation sway
+
+let CX=0, CY=0;                                   // domain centre (world)
+const W2T = (x,y,h)=> new THREE.Vector3(x-CX, h, -(y-CY));
+const worldRoot = new THREE.Group(); scene.add(worldRoot);
+const dynRoot = new THREE.Group(); scene.add(dynRoot);
+
+function resize(){ const w=vp.clientWidth, h=vp.clientHeight; renderer.setSize(w,h,false); camera.aspect=w/Math.max(h,1); camera.updateProjectionMatrix(); }
+window.addEventListener('resize', resize);
+
+function disposeGroup(g){ g.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m.map) m.map.dispose(); m.dispose(); }); } }); while(g.children.length) g.remove(g.children[0]); }
+
+function screenLabel(sp, px){ sp.material.sizeAttenuation=false; const ar=sp.scale.x/sp.scale.y; const h=px/700; sp.scale.set(h*ar,h,1); return sp; }
+function label(text, color='#e6f6ff', bg='rgba(4,17,28,0.78)', scale=1){
+  const c=document.createElement('canvas'), ctx=c.getContext('2d'); const fs=44;
+  ctx.font=`600 ${fs}px Segoe UI, Roboto, sans-serif`; const w=Math.ceil(ctx.measureText(text).width)+28;
+  c.width=w; c.height=fs+22; ctx.font=`600 ${fs}px Segoe UI, Roboto, sans-serif`;
+  ctx.fillStyle=bg; const r=14; ctx.beginPath(); ctx.moveTo(r,0); ctx.arcTo(w,0,w,c.height,r); ctx.arcTo(w,c.height,0,c.height,r); ctx.arcTo(0,c.height,0,0,r); ctx.arcTo(0,0,w,0,r); ctx.fill();
+  ctx.fillStyle=color; ctx.textBaseline='middle'; ctx.fillText(text,14,c.height/2+2);
+  const tex=new THREE.CanvasTexture(c); tex.anisotropy=4;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex, depthTest:false, transparent:true}));
+  // constant on-screen size (readable at every zoom level); 'scale' 1 = ~16 px tall
+  sp.material.sizeAttenuation=false; const hgt=(16*scale)/700; sp.scale.set(hgt*c.width/c.height, hgt, 1); sp.renderOrder=10; return sp;
+}
+function circlePts(cx,cy,r,h,n=72){ const a=[]; for(let i=0;i<=n;i++){ const t=i/n*Math.PI*2; a.push(W2T(cx+r*Math.cos(t), cy+r*Math.sin(t), h)); } return a; }
+function polyTube(pts, h, radius, color, opacity=1){
+  if(pts.length<2) return null;
+  const path=new THREE.CurvePath();
+  for(let i=0;i<pts.length-1;i++){ const a=W2T(pts[i][0],pts[i][1],h), b=W2T(pts[i+1][0],pts[i+1][1],h); if(a.distanceTo(b)>1e-4) path.add(new THREE.LineCurve3(a,b)); }
+  if(!path.curves.length) return null;
+  const geo=new THREE.TubeGeometry(path, Math.max(8,path.curves.length*4), radius, 8, false);
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color, transparent:opacity<1, opacity}));
+}
+function dashedLine(pts, h, color, dash=0.7, gap=0.45, opacity=1){
+  const g=new THREE.BufferGeometry().setFromPoints(pts.map(p=>W2T(p[0],p[1],h)));
+  const l=new THREE.Line(g, new THREE.LineDashedMaterial({color, dashSize:dash, gapSize:gap, transparent:true, opacity})); l.computeLineDistances(); return l;
+}
+
+const _shadowTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=128; const x=c.getContext('2d'); const g=x.createRadialGradient(64,64,4,64,64,64);
+  g.addColorStop(0,'rgba(0,8,16,0.55)'); g.addColorStop(0.6,'rgba(0,8,16,0.22)'); g.addColorStop(1,'rgba(0,8,16,0)'); x.fillStyle=g; x.fillRect(0,0,128,128); return new THREE.CanvasTexture(c); })();
+function contactShadow(r){ const m=new THREE.Mesh(new THREE.PlaneGeometry(2*r,2*r), new THREE.MeshBasicMaterial({map:_shadowTex, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-4, polygonOffsetUnits:-40}));
+  m.rotation.x=-Math.PI/2; m.renderOrder=-1; return m; }
+function rng32(seed){ return function(){ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function dashedTube(pts, h, radius, color, opacity=0.9, dash=0.55, gap=0.35){
+  const grp=new THREE.Group(); const mat=new THREE.MeshBasicMaterial({color, transparent:true, opacity});
+  for(let i=0;i<pts.length-1;i++){ const a=W2T(pts[i][0],pts[i][1],h), b=W2T(pts[i+1][0],pts[i+1][1],h); const L=a.distanceTo(b); if(L<1e-4) continue;
+    const dir=b.clone().sub(a).normalize(); for(let s=0;s<L;s+=dash+gap){ const e=Math.min(L,s+dash); const len=e-s; if(len<0.05) continue;
+      const m=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,len,6,1), mat); m.position.copy(a.clone().addScaledVector(dir,s+len/2));
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir); grp.add(m); } }
+  grp.userData.mat=mat; return grp;
+}
+const _idTex=new Map();
+function idLabel(text){                                  // tiny, cached vertex-ID sprite
+  let mat=_idTex.get(text);
+  if(!mat){ const c=document.createElement('canvas'), x=c.getContext('2d'); const fs=30; x.font=`500 ${fs}px Segoe UI, Roboto, sans-serif`;
+    const w=Math.ceil(x.measureText(text).width)+12; c.width=w; c.height=fs+10; x.font=`500 ${fs}px Segoe UI, Roboto, sans-serif`;
+    x.fillStyle='rgba(2,14,24,0.55)'; x.fillRect(0,0,w,c.height); x.fillStyle='#bde9f5'; x.textBaseline='middle'; x.fillText(text,6,c.height/2+1);
+    const t=new THREE.CanvasTexture(c); mat=new THREE.SpriteMaterial({map:t, depthTest:false, transparent:true, opacity:0.85}); mat.userData={ar:w/c.height}; _idTex.set(text,mat); }
+  const sp=new THREE.Sprite(mat); const h=13/700; sp.material.sizeAttenuation=false; sp.scale.set(h*mat.userData.ar,h,1); sp.renderOrder=9; return sp;
+}
+// Named mission areas, anchored on the scenario's own features (dock, waypoints, structures) - presentation only
+function computeZones(G,b){
+  const wp=G.waypoints, d=G.dock, st=G.structures, L=(a,c,t)=>[a[0]+(c[0]-a[0])*t, a[1]+(c[1]-a[1])*t];
+  const w1=wp[0]||[d[0]+10,d[1]+4], w2=wp[1]||L(w1,[b.xMax,w1[1]],0.5), w3=wp[2]||L(w2,[b.xMax-4,w2[1]],0.55);
+  const last=wp.length? wp[wp.length-1] : w3, s0=st.length? [st[0][0],st[0][1]] : L(w1,w2,0.5);
+  const cl=(p)=>[Math.min(b.xMax-2,Math.max(b.xMin+2,p[0])), Math.min(b.yMax-2,Math.max(b.yMin+2,p[1]))];
+  return [
+    {key:'dock',   name:'Resident Dock',          p:[d[0],d[1]], r:3.2, col:0x34d399, wp:null},
+    {key:'reef',   name:'Reef Entrance',          p:w1, r:3.8, col:0x38bdf8, wp:wp.length>0?0:null},
+    {key:'coral',  name:'Coral Garden',           p:cl([(w1[0]+w2[0])/2, Math.max(w1[1],w2[1])+6]), r:5.0, col:0xf472b6, wp:null},
+    {key:'rocky',  name:'Rocky Passage',          p:s0, r:4.6, col:0xc8b9a6, wp:null},
+    {key:'surveyA',name:'Survey Zone A',          p:w2, r:3.8, col:0x60a5fa, wp:wp.length>1?1:null},
+    {key:'surveyB',name:'Survey Zone B',          p:w3, r:3.8, col:0xa5b4fc, wp:wp.length>2?2:null},
+    {key:'deep',   name:'Deep Observation Zone',  p:cl([last[0]+6, last[1]-6]), r:5.5, col:0x3b82f6, wp:null},
+    {key:'return', name:'Return Corridor',        p:cl([(d[0]+w2[0])/2, Math.min(d[1],w1[1])-3.5]), r:4.0, col:0x6ee7b7, wp:null},
+  ];
+}
+function groundText(text, col){
+  const c=document.createElement('canvas'), x=c.getContext('2d'); const fs=88; x.font=`700 ${fs}px Segoe UI, Roboto, sans-serif`;
+  const w=Math.ceil(x.measureText(text).width)+60; c.width=w; c.height=fs+40; x.font=`700 ${fs}px Segoe UI, Roboto, sans-serif`;
+  const cc=new THREE.Color(col); x.fillStyle='rgba(2,16,30,0.35)'; x.fillRect(0,0,w,c.height);
+  x.fillStyle=`rgb(${Math.round(150+cc.r*105)},${Math.round(150+cc.g*105)},${Math.round(150+cc.b*105)})`; x.textBaseline='middle'; x.fillText(text,30,c.height/2+4);
+  const t=new THREE.CanvasTexture(c); t.anisotropy=8;
+  const hgt=0.95, m=new THREE.Mesh(new THREE.PlaneGeometry(hgt*w/c.height, hgt), new THREE.MeshBasicMaterial({map:t, transparent:true, opacity:0.82, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-6, polygonOffsetUnits:-60}));
+  m.rotation.x=-Math.PI/2; m.renderOrder=-1; return m;
+}
+function seabedHeight(wx,wy,zones){
+  let z=0.35*Math.sin(wx*0.21)*Math.cos(wy*0.17)+0.22*Math.sin(wx*0.07+1.3)+0.18*Math.cos(wy*0.11+0.4)+0.08*Math.sin(wx*0.9+wy*0.7)-0.2;
+  const dz=zones.find(z=>z.key==='deep'); if(dz){ const d=Math.hypot(wx-dz.p[0],wy-dz.p[1]); z-=1.6*Math.exp(-(d*d)/(2*Math.pow(dz.r*0.9,2))); }
+  return z;
+}
+function swayMaterial(color, amp){
+  const m=new THREE.MeshStandardMaterial({color, roughness:.85, metalness:0, side:THREE.DoubleSide});
+  m.onBeforeCompile=sh=>{ sh.uniforms.uTime=swayUniform; sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+    `#include <begin_vertex>
+     float ph = (instanceMatrix[3].x*0.37 + instanceMatrix[3].z*0.29);
+     float k = clamp(position.y, 0.0, 3.0);
+     transformed.x += sin(uTime*1.3 + ph) * ${amp.toFixed(3)} * k * k;
+     transformed.z += cos(uTime*0.9 + ph) * ${(amp*0.6).toFixed(3)} * k * k;`); };
+  return m;
+}
+const SHOW_SCENERY=false;     // seabed rocks/corals/plants switched off: the graph is the focus
+function buildEnvironment(G, Z, b){
+  disposeGroup(envRoot); statics.sediment=null;
+  const rnd=rng32(Math.round(Math.abs(b.xMin*131+b.yMax*17+G.W*7+G.H)));
+  const avoid=(x,y,pad)=>{ if(Math.hypot(x-G.dock[0],y-G.dock[1])<3.6+pad) return true; if(Math.hypot(x-G.start[0],y-G.start[1])<1.8+pad) return true;
+    for(const s of G.structures){ if(Math.hypot(x-s[0],y-s[1])<s[2]+1.0+pad) return true; }
+    const P=G.pipeline||[]; for(let i=0;i<P.length-1;i++){ const ax=P[i][0],ay=P[i][1],bx=P[i+1][0],by=P[i+1][1]; const vx=bx-ax,vy=by-ay,L2=vx*vx+vy*vy; const t=Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/L2)); if(Math.hypot(x-(ax+t*vx),y-(ay+t*vy))<0.9+pad) return true; }
+    return false; };
+  const zone=k=>Z.find(z=>z.key===k);
+  const scatter=(c,r,n,pad,f)=>{ let k=0, tries=0; while(k<n && tries<n*30){ tries++; const a=rnd()*Math.PI*2, d=Math.sqrt(rnd())*r; const x=c[0]+Math.cos(a)*d, y=c[1]+Math.sin(a)*d;
+      if(x<b.xMin-6||x>b.xMax+6||y<b.yMin-6||y>b.yMax+6||avoid(x,y,pad)) continue; f(x,y); k++; } };
+  const M=new THREE.Matrix4(), Q=new THREE.Quaternion(), V=new THREE.Vector3(), SC=new THREE.Vector3(), col=new THREE.Color();
+  const put=(mesh,i,x,y,h,sx,sy,sz,ry,rx=0,rz=0)=>{ Q.setFromEuler(new THREE.Euler(rx,ry,rz)); V.copy(W2T(x,y,seabedHeight(x,y,Z)+h)); SC.set(sx,sy,sz); M.compose(V,Q,SC); mesh.setMatrixAt(i,M); };
+
+  if(SHOW_SCENERY){
+  // Rocks (Rocky Passage cluster + scattered boulders)
+  const rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0), new THREE.MeshStandardMaterial({color:0xffffff, roughness:.95, flatShading:true}), 90); let ri=0;
+  const rock=(x,y,big)=>{ if(ri>=90) return; const s=big? 0.45+rnd()*0.55 : 0.18+rnd()*0.3; put(rocks,ri,x,y,s*0.25,s*(0.9+rnd()*0.5),s*(0.5+rnd()*0.35),s*(0.8+rnd()*0.5),rnd()*6.28,rnd()*0.4,rnd()*0.4);
+    col.setHSL(0.08+rnd()*0.05, 0.12+rnd()*0.1, 0.22+rnd()*0.12); rocks.setColorAt(ri,col); ri++; };
+  scatter(zone('rocky').p, zone('rocky').r+1.5, 26, 0.3, (x,y)=>rock(x,y,true));
+  scatter([(b.xMin+b.xMax)/2,(b.yMin+b.yMax)/2], Math.max(b.xMax-b.xMin,b.yMax-b.yMin)*0.75, 50, 0.4, (x,y)=>rock(x,y,rnd()<0.25));
+  rocks.count=ri; rocks.instanceMatrix.needsUpdate=true; if(rocks.instanceColor) rocks.instanceColor.needsUpdate=true; envRoot.add(rocks);
+
+  // Coral: brain corals, branching corals, sea fans (Coral Garden + Reef Entrance)
+  const coralCols=[0xc0634d,0xaa4f66,0x86689f,0xc08a45,0xc98585,0x4f9f95];
+  const brain=new THREE.InstancedMesh(new THREE.SphereGeometry(1,14,10), new THREE.MeshStandardMaterial({color:0xffffff, roughness:.9}), 70);
+  const branch=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05,0.11,1,6), new THREE.MeshStandardMaterial({color:0xffffff, roughness:.8}), 420);
+  const fan=new THREE.InstancedMesh(new THREE.CircleGeometry(1,18,0,Math.PI), swayMaterial(0xffffff,0.02), 60);
+  let bi=0, bri=0, fi=0;
+  const coral=(x,y)=>{ const t=rnd(); const c=coralCols[Math.floor(rnd()*coralCols.length)];
+    if(t<0.35 && bi<70){ const s=0.25+rnd()*0.4; put(brain,bi,x,y,s*0.15,s,s*0.6,s,rnd()*6); col.setHex(c).multiplyScalar(0.8); brain.setColorAt(bi++,col); }
+    else if(t<0.75){ const n=5+Math.floor(rnd()*5); for(let k=0;k<n && bri<420;k++){ const hgt=0.4+rnd()*0.9; const ax=(rnd()-0.5)*0.9, az=(rnd()-0.5)*0.9;
+        put(branch,bri,x+(rnd()-0.5)*0.35,y+(rnd()-0.5)*0.35,hgt*0.45,1,hgt,1,0,ax,az); col.setHex(c); branch.setColorAt(bri++,col); } }
+    else if(fi<60){ const s=0.45+rnd()*0.6; put(fan,fi,x,y,0.05,s,s,s,rnd()*6.28); col.setHex(c).multiplyScalar(0.9); fan.setColorAt(fi++,col); } };
+  const lite=QUALITY.lite? 0.3 : 1;
+  scatter(zone('coral').p, zone('coral').r+1.0, Math.round(46*lite), 0.2, coral);
+  scatter(zone('reef').p, zone('reef').r+1.5, Math.round(22*lite), 0.6, coral);
+  [[brain,bi],[branch,bri],[fan,fi]].forEach(([m,n])=>{ m.count=n; m.instanceMatrix.needsUpdate=true; if(m.instanceColor) m.instanceColor.needsUpdate=true; envRoot.add(m); });
+
+  // Seagrass meadows and kelp (gently swaying; all below the 3 m operating depth)
+  const grass=new THREE.InstancedMesh(new THREE.PlaneGeometry(0.06,1,1,4).translate(0,0.5,0), swayMaterial(0xffffff,0.06), 900);
+  const kelp=new THREE.InstancedMesh(new THREE.PlaneGeometry(0.22,1,1,8).translate(0,0.5,0), swayMaterial(0xffffff,0.05), 90);
+  let gi=0, ki=0;
+  const meadow=(c,r,n)=>scatter(c,r,n,0.1,(x,y)=>{ for(let k=0;k<6 && gi<900;k++){ const h=0.35+rnd()*0.55;
+      put(grass,gi,x+(rnd()-0.5)*0.5,y+(rnd()-0.5)*0.5,0,1,h,1,rnd()*6.28,(rnd()-0.5)*0.3,(rnd()-0.5)*0.3); col.setHSL(0.40+rnd()*0.08,0.42,0.22+rnd()*0.10); grass.setColorAt(gi++,col); } });
+  meadow(zone('return').p, zone('return').r+2, Math.round(26*lite)); meadow(zone('reef').p, zone('reef').r+3, Math.round(16*lite)); meadow(zone('surveyA').p, 4, Math.round(10*lite)); meadow(zone('dock').p, 6, Math.round(10*lite));
+  const forest=(c,r,n)=>scatter(c,r,n,0.5,(x,y)=>{ if(ki>=90) return; const h=1.3+rnd()*1.0;   // max ~2.3 m, stays below the 3 m operating plane
+      put(kelp,ki,x,y,0,1,h,1,rnd()*6.28); col.setHSL(0.29+rnd()*0.07,0.45,0.20+rnd()*0.07); kelp.setColorAt(ki++,col); });
+  forest(zone('coral').p, zone('coral').r+3.5, Math.round(30*lite)); forest(zone('deep').p, zone('deep').r+2, Math.round(20*lite)); forest([b.xMin+2,b.yMax-2], 6, Math.round(14*lite));
+  [[grass,gi],[kelp,ki]].forEach(([m,n])=>{ m.count=n; m.instanceMatrix.needsUpdate=true; if(m.instanceColor) m.instanceColor.needsUpdate=true; envRoot.add(m); });
+
+  }
+  // Light shafts from the surface + drifting marine snow
+  if(!QUALITY.lite){
+  const shaftMat=new THREE.MeshBasicMaterial({color:0x7fd6ee, transparent:true, opacity:0.011, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, fog:false});
+  for(let i=0;i<5;i++){ const sh=new THREE.Mesh(new THREE.CylinderGeometry(1.2+rnd()*1.5, 3+rnd()*3, 40, 18, 1, true), shaftMat);
+    sh.position.copy(W2T(b.xMin+rnd()*(b.xMax-b.xMin), b.yMin+rnd()*(b.yMax-b.yMin), 20)); sh.rotation.z=(rnd()-0.5)*0.35; sh.rotation.x=(rnd()-0.5)*0.25; envRoot.add(sh); }
+  const n=900, pp=new Float32Array(n*3); for(let i=0;i<n;i++){ pp[i*3]=(rnd()-0.5)*(b.xMax-b.xMin+30); pp[i*3+1]=rnd()*16; pp[i*3+2]=(rnd()-0.5)*(b.yMax-b.yMin+30); }
+  const pg=new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp,3));
+  const snow=new THREE.Points(pg, new THREE.PointsMaterial({color:0xd9f3ff, size:0.07, transparent:true, opacity:0.55, depthWrite:false}));
+  snow.name='snow'; envRoot.add(snow); statics.snow=snow;
+  const ns=600, sp=new Float32Array(ns*3); for(let i=0;i<ns;i++){ const x=b.xMin-4+rnd()*(b.xMax-b.xMin+8), y=b.yMin-4+rnd()*(b.yMax-b.yMin+8);
+    const w=W2T(x,y,seabedHeight(x,y,Z)+0.15+rnd()*1.3); sp[i*3]=w.x; sp[i*3+1]=w.y; sp[i*3+2]=w.z; }
+  const sg=new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp,3));
+  if(SHOW_SCENERY) statics.sediment=new THREE.Points(sg, new THREE.PointsMaterial({color:0xc9b48f, size:0.05, transparent:true, opacity:0.35, depthWrite:false}));
+  if(statics.sediment) envRoot.add(statics.sediment);
+  statics.shafts=envRoot.children.filter(o=>o.material===shaftMat);
+  } else { statics.snow=null; statics.shafts=[]; }
+
+  // Named areas: soft seabed outline + floating sign (waypoint areas are named on the waypoint label instead)
+  statics.zoneObjs=[];
+  Z.forEach(z=>{ const g=new THREE.Group();
+    const pts=[]; for(let i=0;i<=96;i++){ const t=i/96*Math.PI*2, x=z.p[0]+z.r*Math.cos(t), y=z.p[1]+z.r*Math.sin(t); pts.push(W2T(x,y,seabedHeight(x,y,Z)+0.12)); }
+    const ring=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({color:z.col, dashSize:0.5, gapSize:0.35, transparent:true, opacity:0.75}));
+    ring.computeLineDistances(); g.add(ring);
+    // name painted on the seabed below the operating plane: never occludes the graph, AUV or panels
+    const gt=groundText(z.name.toUpperCase(), z.col); const off=z.wp!==null? -z.r*0.62 : 0;   // waypoint areas: label south of the waypoint
+    gt.position.copy(W2T(z.p[0], z.p[1]+off, seabedHeight(z.p[0], z.p[1]+off, Z)+0.32)); g.add(gt);
+    envRoot.add(g); statics.zoneObjs.push(g); });
+}
+
+// ------------------------------------------------------------------ static world (per graph version)
+let nodesMesh=null, edgesMesh=null, edgeColors=null, navPlane=null;
+const statics = {}; // id -> objects (waypoints, dock ring...)
+function buildWorld(G){
+  disposeGroup(worldRoot);
+  const W=G.W, H=G.H, cell=G.cell;
+  const xMin=G.x0, yMin=G.y0, xMax=G.x0+(W-1)*cell, yMax=G.y0+(H-1)*cell;
+  CX=(xMin+xMax)/2; CY=(yMin+yMax)/2;
+  const spanX=xMax-xMin, spanY=yMax-yMin;
+  const ZB={xMin,xMax,yMin,yMax}; const Z=computeZones(G, ZB); S.zones=Z;
+  // Sandy seabed with relief, sediment colour variation and a depression in the Deep Observation Zone
+  const sb=new THREE.PlaneGeometry(spanX+80, spanY+80, QUALITY.lite?70:150, QUALITY.lite?52:110);
+  const pos=sb.attributes.position, cols=new Float32Array(pos.count*3), cA=new THREE.Color(0x8a7656), cB=new THREE.Color(0xb59f78), cD=new THREE.Color(0x163a58), cc=new THREE.Color();
+  const dz=Z.find(z=>z.key==='deep');
+  for(let i=0;i<pos.count;i++){ const wx=pos.getX(i)+CX, wy=pos.getY(i)+CY;
+    pos.setZ(i, seabedHeight(wx,wy,Z));
+    const n=0.5+0.5*Math.sin(wx*0.13+Math.cos(wy*0.21)*1.7)*Math.cos(wy*0.09-wx*0.05);
+    const rip=0.5+0.5*Math.sin(wx*1.9+Math.sin(wy*0.7)*2.0);                 // sand ripples
+    cc.copy(cA).lerp(cB, n*0.7+rip*0.15); const dd=Math.hypot(wx-dz.p[0],wy-dz.p[1]); cc.lerp(cD, Math.exp(-(dd*dd)/(2*dz.r*dz.r))*0.85);
+    cols.set([cc.r,cc.g,cc.b], i*3); }
+  sb.setAttribute('color', new THREE.BufferAttribute(cols,3));
+  sb.computeVertexNormals();
+  const seabed=new THREE.Mesh(sb, new THREE.MeshStandardMaterial({vertexColors:true, roughness:1, metalness:0}));
+  seabed.rotation.x=-Math.PI/2; worldRoot.add(seabed);
+  buildEnvironment(G, Z, ZB); computeRegions(G);
+  // Domain plate of the navigation layer
+  const plate=new THREE.Mesh(new THREE.PlaneGeometry(spanX+cell, spanY+cell), new THREE.MeshBasicMaterial({color:0x0b4a66, transparent:true, opacity:0.05, depthWrite:false, side:THREE.DoubleSide}));
+  plate.rotation.x=-Math.PI/2; plate.position.set(0, NAV_H-0.02, 0); worldRoot.add(plate);
+  const bx=[[xMin-cell/2,yMin-cell/2],[xMax+cell/2,yMin-cell/2],[xMax+cell/2,yMax+cell/2],[xMin-cell/2,yMax+cell/2],[xMin-cell/2,yMin-cell/2]];
+  worldRoot.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(bx.map(p=>W2T(p[0],p[1],NAV_H))), new THREE.LineBasicMaterial({color:0x2a6f8f, transparent:true, opacity:0.6})));
+  navPlane=new THREE.Plane(new THREE.Vector3(0,1,0), -NAV_H);
+
+  // Graph vertices (instanced)
+  const N=W*H;
+  nodesMesh=new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 12, 9), new THREE.MeshBasicMaterial({color:0xffffff}), N);
+  const m=new THREE.Matrix4(), col=new THREE.Color(C.node);
+  for(let i=0;i<N;i++){ const gx=i%W, gy=Math.floor(i/W); m.makeTranslation(xMin+gx*cell-CX, NAV_H, -(yMin+gy*cell-CY)); nodesMesh.setMatrixAt(i,m); nodesMesh.setColorAt(i,col); }
+  nodesMesh.instanceMatrix.needsUpdate=true; worldRoot.add(nodesMesh);
+  // Graph edges (exact edge list of the NavigationGraph, undirected pairs)
+  const E=G.edges, ep=new Float32Array(E.length*6); edgeColors=new Float32Array(E.length*6);
+  E.forEach((e,k)=>{ const a=e[0], b=e[1];
+    ep.set([xMin+(a%W)*cell-CX, NAV_H, -(yMin+Math.floor(a/W)*cell-CY), xMin+(b%W)*cell-CX, NAV_H, -(yMin+Math.floor(b/W)*cell-CY)], k*6); });
+  const eg=new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.BufferAttribute(ep,3)); eg.setAttribute('color', new THREE.BufferAttribute(edgeColors,3));
+  edgesMesh=new THREE.LineSegments(eg, new THREE.LineBasicMaterial({vertexColors:true, transparent:true, opacity:0.72, depthWrite:false, fog:false}));
+  worldRoot.add(edgesMesh); S.lastEdgeKey='';
+  paintEdges([]);
+  // Blocked-vertex markers: red X on top of the (red) vertex
+  const barG=new THREE.BoxGeometry(0.62,0.06,0.09), barM=new THREE.MeshBasicMaterial({color:0xff3b3b});
+  statics.xA=new THREE.InstancedMesh(barG, barM, N); statics.xB=new THREE.InstancedMesh(barG, barM, N);
+  statics.xA.count=statics.xB.count=0; worldRoot.add(statics.xA); worldRoot.add(statics.xB);
+  // Vertex-ID labels (only near the vehicle and along the route, to avoid clutter)
+  statics.idGroup=new THREE.Group(); worldRoot.add(statics.idGroup); S.lastIdKey='';
+  // Key-vertex markers
+  const mkRing=(r,c)=>{ const m=new THREE.Mesh(new THREE.TorusGeometry(r,0.06,8,48), new THREE.MeshBasicMaterial({color:c})); m.rotation.x=Math.PI/2; return m; };
+  statics.auvNode=mkRing(0.48,0xfde047); statics.goalNode=mkRing(0.55,0xffffff); worldRoot.add(statics.auvNode); worldRoot.add(statics.goalNode);
+  statics.goalLabel=null; S.lastGoalKey='';
+
+  // Pipeline on the seabed
+  if(G.pipeline && G.pipeline.length>1){ const t=polyTube(G.pipeline, 0.3, 0.32, 0x9a5b2a); if(t){ t.material=new THREE.MeshStandardMaterial({color:0x9a5b2a, roughness:.7, metalness:.2}); worldRoot.add(t);} }
+  // Subsea structures (map obstacles)
+  G.structures.forEach(s=>{ const [x,y,r,type]=s; const g=new THREE.Group(); const metal=new THREE.MeshStandardMaterial({color:0x8d96a3, metalness:.55, roughness:.45});
+    if(type==='manifold'){ const b=new THREE.Mesh(new THREE.BoxGeometry(2*r, NAV_H+1.4, 1.5*r), metal); b.position.y=(NAV_H+1.4)/2; g.add(b);
+      const fr=new THREE.Mesh(new THREE.BoxGeometry(2*r+0.2,0.25,1.5*r+0.2), new THREE.MeshStandardMaterial({color:0xd4a017, metalness:.3, roughness:.6})); fr.position.y=NAV_H+1.45; g.add(fr); }
+    else { const c=new THREE.Mesh(new THREE.CylinderGeometry(r*0.8, r, NAV_H+1.6, 28), metal); c.position.y=(NAV_H+1.6)/2; g.add(c);
+      const band=new THREE.Mesh(new THREE.CylinderGeometry(r*0.82, r*0.82, 0.35, 28), new THREE.MeshStandardMaterial({color:0xd4a017, metalness:.3, roughness:.6})); band.position.y=NAV_H+1.2; g.add(band); }
+    const ring=new THREE.Line(new THREE.BufferGeometry().setFromPoints(circlePts(0,0,r,0).map(v=>new THREE.Vector3(v.x+CX, NAV_H+0.03, v.z-CY))), new THREE.LineBasicMaterial({color:0xcbd5e1}));
+    g.position.copy(W2T(x,y,0)); g.add(ring);
+    const lb=label(type.replace('_',' ')+' \u00b7 map obstacle', '#cbd5e1', 'rgba(4,17,28,0.7)', 0.62); lb.position.set(0, NAV_H+1.75, 0); g.add(lb); worldRoot.add(g);
+    // soft contact shadow on the seabed
+    const sh=contactShadow(r*1.6); sh.position.copy(W2T(x,y,0.05)); worldRoot.add(sh); });
+  // Docking station
+  const d=G.dock, dg=new THREE.Group(); dg.position.copy(W2T(d[0],d[1],0));
+  const steel=new THREE.MeshStandardMaterial({color:0x5b6b7a, metalness:.6, roughness:.4});
+  const base=new THREE.Mesh(new THREE.BoxGeometry(3.4,0.35,3.4), steel); base.position.y=0.18; dg.add(base);
+  [[-1.4,-1.4],[1.4,-1.4],[-1.4,1.4],[1.4,1.4]].forEach(p=>{ const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,NAV_H-0.4,10), steel); leg.position.set(p[0],(NAV_H-0.4)/2+0.3,p[1]); dg.add(leg); });
+  const funnel=new THREE.Mesh(new THREE.CylinderGeometry(1.1,0.55,1.1,28,1,true), new THREE.MeshStandardMaterial({color:0x10b981, metalness:.3, roughness:.5, side:THREE.DoubleSide, transparent:true, opacity:.85}));
+  funnel.rotation.z=Math.PI/2; funnel.position.y=NAV_H-0.15; dg.add(funnel);
+  const beacon=new THREE.Mesh(new THREE.SphereGeometry(0.25,16,12), new THREE.MeshBasicMaterial({color:0x34d399})); beacon.position.y=NAV_H+1.1; dg.add(beacon); statics.beacon=beacon;
+  const dn=[Math.round((d[0]-G.x0)/cell), Math.round((d[1]-G.y0)/cell)];
+  const dl=label(`RESIDENT DOCK  \u00b7  v(${dn[0]},${dn[1]})`, '#bbf7d0', 'rgba(5,46,30,0.88)', 1.0); dl.position.y=NAV_H+2.0; dg.add(dl);
+  worldRoot.add(dg);
+  const dockRing=new THREE.Line(new THREE.BufferGeometry().setFromPoints(circlePts(d[0],d[1],G.dock_radius,NAV_H+0.04)), new THREE.LineBasicMaterial({color:0x34d399})); worldRoot.add(dockRing); statics.dockRing=dockRing;
+  // Start marker
+  const st=G.start, sring=new THREE.Mesh(new THREE.TorusGeometry(0.7,0.07,8,40), new THREE.MeshBasicMaterial({color:0x86efac}));
+  sring.rotation.x=Math.PI/2; sring.position.copy(W2T(st[0],st[1],NAV_H+0.05)); worldRoot.add(sring);
+  const sl=label(`START  \u00b7  v(${Math.round((st[0]-G.x0)/cell)},${Math.round((st[1]-G.y0)/cell)})`,'#d9f99d', 'rgba(4,17,28,0.78)', 0.8); sl.position.copy(W2T(st[0]+0.2,st[1]-1.6,NAV_H+0.9)); worldRoot.add(sl);
+  // Inspection waypoints
+  statics.wps=[];
+  G.waypoints.forEach((w,i)=>{ const g=new THREE.Group(); g.position.copy(W2T(w[0],w[1],0));
+    const gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.55), new THREE.MeshStandardMaterial({color:0xe0f2fe, emissive:0x0e7490, emissiveIntensity:.6, metalness:.2, roughness:.3})); gem.position.y=NAV_H+1.1; g.add(gem);
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,NAV_H+0.6,6), new THREE.MeshBasicMaterial({color:0x7dd3fc, transparent:true, opacity:.5})); pole.position.y=(NAV_H+0.6)/2; g.add(pole);
+    const zn=(Z.find(z=>z.wp===i)||{}).name; const vn=[Math.round((w[0]-G.x0)/cell), Math.round((w[1]-G.y0)/cell)];
+    const lb=label(`WP${i+1}  \u00b7  v(${vn[0]},${vn[1]})`,'#e0f2fe', 'rgba(4,17,28,0.78)', 0.8); lb.position.y=NAV_H+2.0; g.add(lb);
+    worldRoot.add(g); statics.wps.push({gem, lb, g}); });
+  // Camera framing
+  S.span=Math.max(spanX, spanY); setCam(S.cam, true);
+}
+
+// ------------------------------------------------------------------ AUV model (from the project's thruster geometry)
+const AUV_VIS_SCALE = 1.25;   // drawing scale only (yellow ring = true 0.8 m collision radius)
+function buildAUV(G){
+  const g=new THREE.Group(); const L=2.9, R=0.22;          // ~6.6:1 slenderness, typical of survey AUVs
+  const prof=[]; const n=40;
+  for(let i=0;i<=n;i++){ const s=i/n; let r;
+    if(s<0.22){ const u=s/0.22; r=R*(0.18+0.82*Math.sqrt(1-Math.pow(1-u,2))); }       // tail cone (aft)
+    else if(s<0.80) r=R;                                                             // parallel mid-body
+    else { const u=(s-0.80)/0.20; r=R*Math.sqrt(Math.max(0,1-u*u)); }               // ellipsoidal nose
+    prof.push(new THREE.Vector2(Math.max(r,0.001), -L/2 + s*L)); }
+  const hullGeo=new THREE.LatheGeometry(prof, 40); hullGeo.rotateZ(-Math.PI/2);
+  const hull=new THREE.Mesh(hullGeo, new THREE.MeshPhysicalMaterial({color:0xd99a12, metalness:.12, roughness:.42, clearcoat:.45, clearcoatRoughness:.35})); g.add(hull);
+  const orange=new THREE.MeshPhysicalMaterial({color:0xe2611a, metalness:.15, roughness:.36, clearcoat:.5});
+  const dark=new THREE.MeshStandardMaterial({color:0x3a4552, metalness:.35, roughness:.38});
+  const steelM=new THREE.MeshStandardMaterial({color:0xa3adba, metalness:.45, roughness:.3});
+  const band=(x,w,mat)=>{ const gg=new THREE.CylinderGeometry(R*1.012,R*1.012,w,40,1,true); gg.rotateZ(Math.PI/2); const m=new THREE.Mesh(gg,mat); m.material.side=THREE.DoubleSide; m.position.x=x; g.add(m); };
+  band(L*0.27,0.045,orange); band(-L*0.05,0.035,dark); band(L*0.08,0.035,dark); band(-L*0.17,0.035,dark);   // nose band + section joints
+  // top payload hatch, lifting eye and a CTD sensor pod
+  const hatch=new THREE.Mesh(new THREE.BoxGeometry(0.46,0.02,0.16), new THREE.MeshStandardMaterial({color:0xd99400, metalness:.2, roughness:.4})); hatch.position.set(-0.05,R+0.002,0); g.add(hatch);
+  const eye=new THREE.Mesh(new THREE.TorusGeometry(0.04,0.012,8,16), steelM); eye.position.set(0.02,R+0.045,0); g.add(eye);
+  const ctd=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.22,12), dark); ctd.rotation.z=Math.PI/2; ctd.position.set(L*0.2,-R*0.25,R+0.02); g.add(ctd);
+  // navigation lights: port red, starboard green, stern white (body +y = port)
+  const navL=(c,x,y,z)=>{ const l=new THREE.Mesh(new THREE.SphereGeometry(0.022,10,8), new THREE.MeshBasicMaterial({color:c})); l.position.set(x,y,z); g.add(l); return l; };
+  // side-scan sonar transducer strips along both flanks
+  [-1,1].forEach(sd=>{ const ss=new THREE.Mesh(new THREE.BoxGeometry(0.75,0.06,0.02), dark); ss.position.set(0.05,-R*0.35,sd*(R+0.005)); g.add(ss); });
+  // camera pod with lens and two LED lights on the nose
+  const cam=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.12,16), dark); cam.rotation.z=Math.PI/2; cam.position.set(L*0.40,R*0.55,0); g.add(cam);
+  const lens=new THREE.Mesh(new THREE.CircleGeometry(0.035,16), new THREE.MeshStandardMaterial({color:0x0ea5e9, emissive:0x075985, emissiveIntensity:.9})); lens.rotation.y=Math.PI/2; lens.position.set(L*0.40+0.061,R*0.55,0); g.add(lens);
+  [-1,1].forEach(sd=>{ const led=new THREE.Mesh(new THREE.SphereGeometry(0.03,10,8), new THREE.MeshBasicMaterial({color:0xfff7d6})); led.position.set(L*0.42,R*0.15,sd*R*0.62); g.add(led); });
+  // USBL acoustic transponder (aft, top) with orange cap
+  const usbl=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.06,0.16,14), dark); usbl.position.set(-L*0.16,R+0.08,0); g.add(usbl);
+  const ucap=new THREE.Mesh(new THREE.SphereGeometry(0.052,12,8,0,Math.PI*2,0,Math.PI/2), orange); ucap.position.set(-L*0.16,R+0.16,0); g.add(ucap);
+  // dark tail section and a band
+  const tailGeo=new THREE.CylinderGeometry(R*1.005, R*1.005, 0.32, 40, 1, true); tailGeo.rotateZ(Math.PI/2);
+  const tail=new THREE.Mesh(tailGeo, new THREE.MeshStandardMaterial({color:0x414c59, metalness:.35, roughness:.36, side:THREE.DoubleSide})); tail.position.x=-L*0.22; g.add(tail);
+  // dark anodised tail cone over the aft taper
+  const tc=[]; for(let i=0;i<=16;i++){ const s=i/16, u=s; tc.push(new THREE.Vector2(R*(0.18+0.82*Math.sqrt(1-Math.pow(1-u,2)))*1.006, -L/2 + s*L*0.22)); }
+  const tcg=new THREE.LatheGeometry(tc,40); tcg.rotateZ(-Math.PI/2); g.add(new THREE.Mesh(tcg, new THREE.MeshStandardMaterial({color:0x414c59, metalness:.35, roughness:.36})));
+  // sonar nose dome (dark acoustic window) + forward-looking sonar head
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(R*0.98, 28, 18, 0, Math.PI*2, 0, Math.PI/2), new THREE.MeshStandardMaterial({color:0x0b1726, metalness:.2, roughness:.15, transparent:true, opacity:.92}));
+  dome.rotation.z=-Math.PI/2; dome.position.x=L*0.30+0.06; dome.scale.set(1,1.15,1); g.add(dome);
+  const sonar=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.12,0.26), new THREE.MeshStandardMaterial({color:0x111827, emissive:0x0891b2, emissiveIntensity:.9})); sonar.position.set(L*0.40,-R*0.72,0); g.add(sonar);
+  // DVL under mid-body: housing + four angled transducer faces (Janus configuration)
+  const dvl=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,0.07,18), new THREE.MeshStandardMaterial({color:0x334155, emissive:0x059669, emissiveIntensity:.8})); dvl.position.set(0.1,-R-0.03,0); g.add(dvl);
+  for(let k=0;k<4;k++){ const a=k*Math.PI/2+Math.PI/4; const t=new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.028,0.03,10), dark);
+    t.position.set(0.1+Math.cos(a)*0.06,-R-0.075,Math.sin(a)*0.06); t.rotation.set(Math.sin(a)*0.45,0,-Math.cos(a)*0.45); g.add(t); }
+  // communications mast / antenna with strobe
+  const mast=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.22,0.035), dark); mast.position.set(0.28,R+0.1,0); g.add(mast);
+  const ant=new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.008,0.22,6), dark); ant.position.set(0.24,R+0.32,0); g.add(ant);
+  const strobe=new THREE.Mesh(new THREE.SphereGeometry(0.022,8,6), new THREE.MeshBasicMaterial({color:0xff5555})); strobe.position.set(0.24,R+0.44,0); g.add(strobe);
+  // side fins (hydroplanes)
+  const finM=new THREE.MeshStandardMaterial({color:0x2f3a46, metalness:.3, roughness:.45});
+  [-1,1].forEach(sd=>{ const f=new THREE.Mesh(new THREE.BoxGeometry(0.26,0.022,0.28), finM); f.position.set(L*0.18,0,sd*(R+0.13)); g.add(f); });
+  const portL=navL(0xff3030, L*0.18, 0, -(R+0.27)), stbdL=navL(0x30ff60, L*0.18, 0, (R+0.27)), sternL=navL(0xffffff, -L*0.5, 0.02, 0);
+  // cruciform stabilising tail fins
+  const xs=-L*0.40;
+  [[0,1],[0,-1]].forEach(([_,sd])=>{ const f=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.34,0.025), finM); f.position.set(xs, sd*(R*0.55+0.15), 0); g.add(f); });
+  [[1],[-1]].forEach(([sd])=>{ const f=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.025,0.34), finM); f.position.set(xs, 0, sd*(R*0.55+0.15)); g.add(f); });
+  // Rear thruster assembly: stern cross-member carrying the two aft vectored thrusters + protective tail guard
+  { const ax=G.thruster_positions[2][0]*2.35, span=Math.abs(G.thruster_positions[2][1]-G.thruster_positions[3][1])*2.0;
+    const cross=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.06,span+0.1), dark); cross.position.set(ax,0,0); g.add(cross);
+    const guard=new THREE.Mesh(new THREE.TorusGeometry(R*0.95,0.025,8,32), dark); guard.rotation.y=Math.PI/2; guard.position.x=-L*0.46; g.add(guard); }
+  // Four vectored thrusters at the configured body positions/angles (ThrusterConfig)
+  const thr=[];
+  G.thruster_positions.forEach((p,i)=>{
+    const bx=p[0]*2.35, by=p[1]*2.0;                    // body -> visual scale (vehicle drawn 2.9 m long)
+    const ang=G.thruster_angles[i];
+    const local=new THREE.Vector3(bx, 0, -by);          // body +y -> three -z
+    const tg=new THREE.Group(); tg.position.copy(local);
+    // pylon to hull
+    const py=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.05,Math.max(0.05,Math.abs(by)-R+0.05)), finM); py.position.set(0,0, by>0? (Math.abs(by)-R)/2 : -(Math.abs(by)-R)/2); tg.add(py);
+    const ductMat=new THREE.MeshStandardMaterial({color:0x2b3644, metalness:.5, roughness:.35, emissive:0x000000});
+    const duct=new THREE.Mesh(new THREE.CylinderGeometry(0.105,0.105,0.15,24,1,true), ductMat); duct.material.side=THREE.DoubleSide;
+    const lip=new THREE.Mesh(new THREE.TorusGeometry(0.105,0.014,8,24), new THREE.MeshStandardMaterial({color:0xea6a12, metalness:.2, roughness:.4})); lip.rotation.x=Math.PI/2; lip.position.y=0.085;
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.2,10), new THREE.MeshStandardMaterial({color:0x9ca3af, metalness:.7}));
+    const blades=new THREE.Group(); for(let k=0;k<4;k++){ const b=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.012,0.055), new THREE.MeshStandardMaterial({color:0xcbd5e1, metalness:.7, roughness:.3})); b.rotation.set(0.35,k*Math.PI/2,0); blades.add(b); }
+    const stators=new THREE.Group(); for(let k=0;k<3;k++){ const st=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.015,0.012), dark); st.rotation.y=k*Math.PI*2/3; st.position.y=-0.06; stators.add(st); }
+    const ductGroup=new THREE.Group(); ductGroup.add(duct); ductGroup.add(hub); ductGroup.add(blades); ductGroup.add(lip); ductGroup.add(stators);
+    // orient duct axis (cylinder +Y) along thrust direction in body frame
+    const dir=new THREE.Vector3(Math.cos(ang),0,-Math.sin(ang)).normalize();
+    ductGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir);
+    tg.add(ductGroup);
+    const arrow=new THREE.ArrowHelper(dir, new THREE.Vector3(0,0,0), 0.5, 0x67e8f9, 0.1, 0.06); arrow.line.material.transparent=true; arrow.line.material.opacity=.75; tg.add(arrow);
+    const ghost=new THREE.ArrowHelper(dir, new THREE.Vector3(0,0.02,0), 0.5, 0x64748b, 0.08, 0.05); ghost.line.material.transparent=true; ghost.line.material.opacity=.4; tg.add(ghost);
+    const lb=screenLabel(label('T'+(i+1), '#e2e8f0', 'rgba(4,17,28,0.75)', 0.45), 15); lb.position.set(0,0.42,0); tg.add(lb);
+    g.add(tg); thr.push({tg, ductMat, arrow, ghost, dir, blades, lb, ang});
+  });
+  // locator: collision radius ring (vehicle radius from AUV3DOFDynamics) + tag, keeps the vehicle visible at any zoom
+  const loc=new THREE.Mesh(new THREE.TorusGeometry(G.vehicle_radius/AUV_VIS_SCALE, 0.04, 8, 64), new THREE.MeshBasicMaterial({color:0xfde047}));
+  loc.rotation.x=Math.PI/2; loc.position.y=-0.33; g.add(loc);
+
+  // forward working light (presentation only)
+  let head=null; if(!QUALITY.lite){ head=new THREE.SpotLight(0xfff1d0, 1.3, 16, 0.42, 0.6, 1.2); head.position.set(L*0.45,0,0); const ht=new THREE.Object3D(); ht.position.set(L*0.45+6,-1.2,0); g.add(ht); head.target=ht; g.add(head); }
+  g.userData={thr, sonar, dvl, L, head, strobe, sternL};
+  return g;
+}
+
+// ------------------------------------------------------------------ dynamic objects
+let auv=null, sonarRing=null, dsafeRing=null, routeMesh=null, invMesh=null, retLine=null, measDot=null, truthGhost=null;
+const obsGroup=new THREE.Group(); dynRoot.add(obsGroup);
+const movGroup=new THREE.Group(); dynRoot.add(movGroup);
+const hover=new THREE.Mesh(new THREE.CircleGeometry(1,48), new THREE.MeshBasicMaterial({color:0xf97316, transparent:true, opacity:.35, depthWrite:false, side:THREE.DoubleSide}));
+hover.rotation.x=-Math.PI/2; hover.visible=false; scene.add(hover);
+const disp={x:0,y:0,psi:0,init:false};
+
+function setupDynamic(G){
+  disposeGroup(dynRoot); dynRoot.add(obsGroup); dynRoot.add(movGroup);
+  auv=buildAUV(G); auv.scale.setScalar(AUV_VIS_SCALE); dynRoot.add(auv);
+  statics.chev=new THREE.InstancedMesh(new THREE.ConeGeometry(0.17,0.42,10).rotateZ(-Math.PI/2), new THREE.MeshBasicMaterial({color:0xffffff}), 80);
+  statics.chev.count=0; dynRoot.add(statics.chev); statics.halo=null;
+  sonarRing=new THREE.Mesh(new THREE.RingGeometry(0.985,1,128), new THREE.MeshBasicMaterial({color:0x22d3ee, transparent:true, opacity:.10, side:THREE.DoubleSide, depthWrite:false}));
+  sonarRing.rotation.x=-Math.PI/2; dynRoot.add(sonarRing);
+  dsafeRing=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({length:72},(_,i)=>new THREE.Vector3(Math.cos(i/72*Math.PI*2),0,Math.sin(i/72*Math.PI*2)))), new THREE.LineDashedMaterial({color:0xfbbf24, dashSize:0.08, gapSize:0.06, transparent:true, opacity:.8}));
+  dsafeRing.computeLineDistances(); dynRoot.add(dsafeRing);
+  measDot=new THREE.Mesh(new THREE.SphereGeometry(0.12,10,8), new THREE.MeshBasicMaterial({color:0xfde047})); dynRoot.add(measDot);
+  statics.auvShadow=contactShadow(1.7); dynRoot.add(statics.auvShadow);
+  statics.closedGroup=new THREE.Group(); dynRoot.add(statics.closedGroup); S.lastClosedKey='';
+  statics.approach=null; statics.ghost=null; statics.drawIn=null; S.lastRouteNodes=null;
+  // thruster wash bubbles (full quality only; visual cue proportional to the commanded thrust)
+  if(!QUALITY.lite){ const nb=160, bp=new Float32Array(nb*3).fill(-999); const bg=new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bp,3));
+    statics.bubbles=new THREE.Points(bg, new THREE.PointsMaterial({color:0xe6fbff, size:0.06, transparent:true, opacity:0.6, depthWrite:false})); statics.bubbles.userData={life:new Float32Array(nb), vel:new Float32Array(nb*3), next:0}; dynRoot.add(statics.bubbles); }
+  else statics.bubbles=null;
+  statics.edgeHover=null;
+  statics.curEdge=null; S.lastCurEdge='';
+  statics.gpos=new THREE.Mesh(new THREE.SphereGeometry(0.2,16,12), new THREE.MeshBasicMaterial({color:0xffffff})); dynRoot.add(statics.gpos);
+  statics.physGhost=new THREE.Mesh(new THREE.SphereGeometry(0.28,14,10), new THREE.MeshBasicMaterial({color:0xfde047, transparent:true, opacity:0.45})); statics.physGhost.visible=false; dynRoot.add(statics.physGhost);
+  statics.gposRing=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.04,8,32), new THREE.MeshBasicMaterial({color:0x22d3ee})); statics.gposRing.rotation.x=Math.PI/2; dynRoot.add(statics.gposRing);
+  statics.tether=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]), new THREE.LineDashedMaterial({color:0xffffff, dashSize:0.12, gapSize:0.1, transparent:true, opacity:0.7}));
+  dynRoot.add(statics.tether); statics.gposDisp=null;
+  statics.trail=null; S.lastTrailKey='';
+  statics.stepGroup=new THREE.Group(); dynRoot.add(statics.stepGroup); S.lastStepKey='';
+  routeMesh=invMesh=retLine=null; statics.invLabel=null; disp.init=false;
+  S.lastRouteKey=S.lastInvKey=S.lastRetKey=S.lastObsKey=S.lastMovKey='';
+}
+
+function paintEdges(blockedEdges, st){
+  // Every drawn line is one undirected lattice pair = two directed edges of the planner graph.
+  // Focus + context: edges near the route / AUV are drawn brighter, distant edges recede.
+  if(!edgesMesh) return; const G=S.graph, W=G.W, cell=G.cell; const set=new Set(blockedEdges);
+  const focus=new Float32Array(W*G.H);
+  if(st){ const pts=st.route.nodes.map(i=>[G.x0+(i%W)*cell, G.y0+Math.floor(i/W)*cell]); pts.push([st.auv.x, st.auv.y]);
+    for(let i=0;i<W*G.H;i++){ const x=G.x0+(i%W)*cell, y=G.y0+Math.floor(i/W)*cell; let d=1e9; for(const p of pts){ const q=Math.hypot(x-p[0],y-p[1]); if(q<d) d=q; }
+      focus[i]= d<4.5? 1.0 : (d<10? 1.0-0.2*(d-4.5)/5.5 : 0.8); } }
+  else focus.fill(0.6);
+  G.edges.forEach((e,k)=>{ const a=e[0], b=e[1]; const diag=(a%W)!==(b%W) && Math.floor(a/W)!==Math.floor(b/W);
+    const f=Math.max(focus[a],focus[b]);
+    const base=set.has(k)? C.edgeBlocked : (diag? C.edgeDiag : C.edge); const m=set.has(k)? 0.8 : f*(diag?0.72:1);
+    const c=[base[0]*m, base[1]*m, base[2]*m]; edgeColors.set(c,k*6); edgeColors.set(c,k*6+3); });
+  edgesMesh.geometry.attributes.color.needsUpdate=true;
+}
+
+function paintNodes(st){
+  if(!nodesMesh) return; const G=S.graph, N=G.W*G.H; const col=new THREE.Color();
+  const blocked=new Set(st.blocked_nodes), route=new Set(S.layers.path? st.route.nodes : []);
+  const expl=new Set(S.layers.explored? st.explored.nodes : []); const lpaExp = st.explored.algorithm==='LPA*';
+  const routeCol = st.route.kind==='lpa'? C.lpa : C.astar;
+  const m=new THREE.Matrix4(), cell=G.cell;
+  for(let i=0;i<N;i++){
+    const rg=regionOfVertex(i); let c= rg>=0? S.regionCols[rg] : C.node, s=1;
+    if(blocked.has(i)){ c=C.nodeBlocked; s=1.5; } else if(route.has(i)){ c=routeCol; s=2.1; } else if(expl.has(i)){ c=lpaExp? C.nodeExplL : C.nodeExplA; s=1.2; }
+    col.setHex(c); nodesMesh.setColorAt(i,col);
+    const gx=i%G.W, gy=Math.floor(i/G.W); m.makeScale(s,s,s); m.setPosition(G.x0+gx*cell-CX, NAV_H, -(G.y0+gy*cell-CY)); nodesMesh.setMatrixAt(i,m);
+  }
+  nodesMesh.instanceColor.needsUpdate=true; nodesMesh.instanceMatrix.needsUpdate=true;
+  // red X over every blocked vertex
+  const qa=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), Math.PI/4), qb=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), -Math.PI/4);
+  const one=new THREE.Vector3(1,1,1); let k=0;
+  if(S.layers.nodes){ st.blocked_nodes.forEach(i=>{ const p=new THREE.Vector3(G.x0+(i%G.W)*cell-CX, NAV_H+0.2, -(G.y0+Math.floor(i/G.W)*cell-CY));
+    m.compose(p,qa,one); statics.xA.setMatrixAt(k,m); m.compose(p,qb,one); statics.xB.setMatrixAt(k,m); k++; }); }
+  statics.xA.count=statics.xB.count=k; statics.xA.instanceMatrix.needsUpdate=statics.xB.instanceMatrix.needsUpdate=true;
+}
+
+// numbered path vertices (S = AUV's vertex, 1..n, G = destination) - the route as a chain of graph edges
+function stepLabel(text, col){
+  const c=document.createElement('canvas'), x=c.getContext('2d'); c.width=c.height=64;
+  x.fillStyle=col; x.beginPath(); x.arc(32,32,28,0,Math.PI*2); x.fill(); x.lineWidth=4; x.strokeStyle='#ffffff'; x.stroke();
+  x.fillStyle='#04121f'; x.font='700 30px Segoe UI, Roboto, sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(text,32,34);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c), depthTest:false, transparent:true}));
+  sp.material.sizeAttenuation=false; const h=22/700; sp.scale.set(h,h,1); sp.renderOrder=11; return sp;
+}
+function updatePathAnnotations(st){
+  const G=S.graph, W=G.W, cell=G.cell, rn=st.route.nodes; const v=i=>[G.x0+(i%W)*cell, G.y0+Math.floor(i/W)*cell];
+  const col=st.route.kind==='lpa'? '#d17cf5' : '#22d3ee';
+  const sk=rn.join(',')+col+S.layers.path;
+  if(sk!==S.lastStepKey){ disposeGroup(statics.stepGroup);
+    if(S.layers.path) rn.forEach((n,k)=>{ const t= k===0? 'S' : (k===rn.length-1? 'G' : String(k)); const sp=stepLabel(t, k===0? '#fde047' : (k===rn.length-1? '#ffffff' : col));
+      const p=v(n); sp.position.copy(W2T(p[0],p[1],NAV_H+0.62)); statics.stepGroup.add(sp); });
+    S.lastStepKey=sk; }
+  // edge currently being traversed (from the real position projected on the route)
+  const gp=st.graph_pos, ck=gp? gp.from+'-'+gp.to : '';
+  if(ck!==S.lastCurEdge){ if(statics.curEdge){ dynRoot.remove(statics.curEdge); statics.curEdge.geometry.dispose(); statics.curEdge=null; }
+    if(gp){ statics.curEdge=polyTube([v(gp.from), v(gp.to)], NAV_H+0.08, 0.17, 0xffffff, 0.55); dynRoot.add(statics.curEdge); }
+    S.lastCurEdge=ck; }
+  statics.gpos.visible=statics.gposRing.visible=statics.tether.visible=!!gp && S.layers.path && !S.layers.graphwalk;
+  if(statics.curEdge) statics.curEdge.visible=S.layers.path;
+  // travelled trail: consecutive visited vertices joined only where they are adjacent graph vertices
+  const vis=st.visited||[], tk=vis.slice(-120).join(',')+S.layers.trail;
+  if(tk!==S.lastTrailKey){ if(statics.trail){ disposeGroup(statics.trail); dynRoot.remove(statics.trail); statics.trail=null; }
+    if(S.layers.trail && vis.length>1){ statics.trail=new THREE.Group(); let run=[v(vis[0])];
+      const flush=()=>{ if(run.length>1){ const t=polyTube(run, NAV_H+0.03, 0.07, 0xfbbf24, 0.7); if(t) statics.trail.add(t);} };
+      for(let k=1;k<vis.length;k++){ const a=vis[k-1], b=vis[k]; const adj=Math.abs(a%W-b%W)<=1 && Math.abs(Math.floor(a/W)-Math.floor(b/W))<=1;
+        if(adj) run.push(v(b)); else { flush(); run=[v(b)]; } }
+      flush(); dynRoot.add(statics.trail); }
+    S.lastTrailKey=tk; }
+}
+
+// operator-closed edges: thick red segment + barrier marker + CLOSED tag
+function updateClosedEdges(st){
+  const key=JSON.stringify(st.closed_edges||[]); if(key===S.lastClosedKey) return; S.lastClosedKey=key;
+  const grp=statics.closedGroup; disposeGroup(grp); const G=S.graph, W=G.W, cell=G.cell;
+  (st.closed_edges||[]).forEach(([a,b])=>{ const pa=[G.x0+(a%W)*cell, G.y0+Math.floor(a/W)*cell], pb=[G.x0+(b%W)*cell, G.y0+Math.floor(b/W)*cell];
+    const t=polyTube([pa,pb], NAV_H+0.05, 0.1, 0xff2d2d); if(t) grp.add(t);
+    const mid=[(pa[0]+pb[0])/2,(pa[1]+pb[1])/2];
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.9,10), new THREE.MeshStandardMaterial({color:0xf1f5f9})); post.position.copy(W2T(mid[0],mid[1],NAV_H+0.45)); grp.add(post);
+    const sign=new THREE.Mesh(new THREE.OctahedronGeometry(0.26), new THREE.MeshStandardMaterial({color:0xff2d2d, emissive:0x7f1010, emissiveIntensity:.8})); sign.position.copy(W2T(mid[0],mid[1],NAV_H+0.95)); grp.add(sign);
+    const lb=label('CLOSED', '#fff1f2', 'rgba(150,15,25,0.9)', 0.62); lb.position.copy(W2T(mid[0],mid[1],NAV_H+1.45)); grp.add(lb); });
+}
+function edgeAt(x,y){        // nearest lattice edge (from the planner graph's edge list) to a world point
+  const G=S.graph, W=G.W, cell=G.cell; let best=null, bd=0.62;
+  const gx=(x-G.x0)/cell, gy=(y-G.y0)/cell;
+  G.edges.forEach((e,k)=>{ const a=e[0], b=e[1]; const ax=a%W, ay=Math.floor(a/W), bx=b%W, by=Math.floor(b/W);
+    if(Math.abs(ax-gx)>2.2 || Math.abs(ay-gy)>2.2) return;
+    const Ax=G.x0+ax*cell, Ay=G.y0+ay*cell, Bx=G.x0+bx*cell, By=G.y0+by*cell; const vx=Bx-Ax, vy=By-Ay, L2=vx*vx+vy*vy;
+    const t=Math.max(0,Math.min(1,((x-Ax)*vx+(y-Ay)*vy)/L2)); if(t<0.12||t>0.88) return;   // near a vertex -> ambiguous, ignore
+    const d=Math.hypot(x-(Ax+t*vx), y-(Ay+t*vy)); if(d<bd){ bd=d; best={k,a,b,pa:[Ax,Ay],pb:[Bx,By]}; } });
+  return best;
+}
+function showEdgeHover(e){
+  if(statics.edgeHover){ dynRoot.remove(statics.edgeHover); statics.edgeHover.geometry.dispose(); statics.edgeHover=null; }
+  if(!e) return; statics.edgeHover=polyTube([e.pa,e.pb], NAV_H+0.09, 0.075, 0xfff3a0, 0.95); dynRoot.add(statics.edgeHover);
+}
+const vlabel=i=>{ const W=S.graph.W; return `v(${i%W},${Math.floor(i/W)})`; };
+let _edgeInfoTimer=null, _edgeInfoKey='';
+
+// small vertex IDs near the AUV and along the route; key-vertex markers
+function regionOfVertex(i){ return S.regionIdx? S.regionIdx[i] : -1; }
+function regionName(i){ const r=regionOfVertex(i); return r>=0? S.zones[r].name : 'Open water'; }
+function computeRegions(G){   // each vertex is assigned to the nearest named area (within reach), else 'Open water'
+  const W=G.W, N=W*G.H, Z=S.zones||[]; S.regionIdx=new Int16Array(N).fill(-1);
+  for(let i=0;i<N;i++){ const x=G.x0+(i%W)*G.cell, y=G.y0+Math.floor(i/W)*G.cell; let best=-1, bd=1e9;
+    Z.forEach((z,k)=>{ const d=Math.hypot(x-z.p[0],y-z.p[1]); const reach=Math.max(z.r*1.6, 5.0); if(d<reach && d<bd){ bd=d; best=k; } });
+    S.regionIdx[i]=best; }
+  S.regionCols=Z.map(z=>new THREE.Color(z.col).lerp(new THREE.Color(0xffffff),0.25).getHex());
+  const el=document.getElementById('regionLegend');
+  if(el) el.innerHTML=Z.map((z,k)=>`<div class="it"><span class="dot" style="background:#${S.regionCols[k].toString(16).padStart(6,'0')}"></span>${z.name}</div>`).join('')
+                     + `<div class="it"><span class="dot" style="background:#${C.node.toString(16)}"></span>Open water</div>`;
+}
+function updateGraphAnnotations(st){
+  const G=S.graph, W=G.W, cell=G.cell, route=st.route.nodes;
+  const ax=st.auv.x, ay=st.auv.y;
+  const near = camera.position.distanceTo(controls.target) < 32 ? 6.5 : 2.9;
+  const rset=new Set(route); const show=new Set(); if(S.layers.ids){   // route vertices carry step numbers instead
+    for(let i=0;i<W*G.H;i++){ const x=G.x0+(i%W)*cell, y=G.y0+Math.floor(i/W)*cell; if(Math.hypot(x-ax,y-ay)<near && !rset.has(i)) show.add(i); } }
+  const key=[...show].sort((a,b)=>a-b).join(',');
+  if(key!==S.lastIdKey){ const grp=statics.idGroup; while(grp.children.length) grp.remove(grp.children[0]);
+    show.forEach(i=>{ const gx=i%W, gy=Math.floor(i/W); const sp=idLabel(`${gx},${gy}`); sp.position.set(G.x0+gx*cell-CX+0.05, NAV_H+0.42, -(G.y0+gy*cell-CY)); grp.add(sp); });
+    S.lastIdKey=key; }
+  // current vertex of the AUV (first route vertex) and the leg's destination vertex
+  const has=route.length>0; statics.auvNode.visible=has; statics.goalNode.visible=has;
+  if(has){ const a=route[0], z=route[route.length-1];
+    statics.auvNode.position.set(G.x0+(a%W)*cell-CX, NAV_H+0.02, -(G.y0+Math.floor(a/W)*cell-CY));
+    statics.goalNode.position.set(G.x0+(z%W)*cell-CX, NAV_H+0.02, -(G.y0+Math.floor(z/W)*cell-CY));
+    const gk=st.leg.label+z;
+    if(gk!==S.lastGoalKey){ if(statics.goalLabel){ worldRoot.remove(statics.goalLabel); }
+      statics.goalLabel=screenLabel(label(`GOAL  \u00b7  ${st.leg.label}  \u00b7  v(${z%W},${Math.floor(z/W)})`, '#0f172a', 'rgba(255,255,255,0.92)', 0.55), 17);
+      statics.goalLabel.position.set(G.x0+(z%W)*cell-CX, NAV_H+1.0, -(G.y0+Math.floor(z/W)*cell-CY)); worldRoot.add(statics.goalLabel); S.lastGoalKey=gk; }
+  } else if(statics.goalLabel){ statics.goalLabel.visible=false; }
+}
+
+function updateScene(st){
+  const G=S.graph;
+  nodesMesh.visible=S.layers.nodes; edgesMesh.visible=S.layers.edges;
+  paintNodes(st); updateGraphAnnotations(st);
+  (statics.zoneObjs||[]).forEach(z=>z.visible=S.layers.zones);
+  const ek=st.blocked_edges.join(',')+'|'+st.route.nodes.join(',')+'|'+Math.round(st.auv.x)+','+Math.round(st.auv.y);
+  if(ek!==S.lastEdgeKey){ paintEdges(st.blocked_edges, st); S.lastEdgeKey=ek; }
+  updateClosedEdges(st); updatePathAnnotations(st);
+  // Planned route
+  const W0=G.W, vxy=i=>[G.x0+(i%W0)*G.cell, G.y0+Math.floor(i/W0)*G.cell];
+  const nodePts=st.route.nodes.map(vxy);                     // the route exactly as consecutive graph vertices
+  const rk=st.route.kind+'|'+st.route.nodes.join(',');
+  if(rk!==S.lastRouteKey){
+    const prevNodes=S.lastRouteNodes, changedPath = prevNodes && prevNodes.join(',')!==st.route.nodes.join(',') && !(prevNodes.length && st.route.nodes.length && prevNodes.indexOf(st.route.nodes[0])>=0 && prevNodes.slice(prevNodes.indexOf(st.route.nodes[0])).join(',')===st.route.nodes.join(','));
+    // previous route fades out as a ghost when the path itself changed (not when it was only trimmed)
+    if(statics.ghost){ dynRoot.remove(statics.ghost); statics.ghost.geometry.dispose(); statics.ghost=null; }
+    if(changedPath && routeMesh && !st.invalidated){ statics.ghost=routeMesh; statics.ghost.material.transparent=true; statics.ghostT=performance.now(); routeMesh=null; }
+    if(routeMesh){ dynRoot.remove(routeMesh); routeMesh.geometry.dispose(); } if(statics.halo){ dynRoot.remove(statics.halo); statics.halo.geometry.dispose(); statics.halo=null; }
+    const rc=st.route.kind==='lpa'? C.lpa : C.astar;
+    routeMesh=polyTube(nodePts, NAV_H+0.07, 0.11, rc); if(routeMesh) dynRoot.add(routeMesh);
+    statics.halo=polyTube(nodePts, NAV_H+0.07, 0.27, rc, 0.15); if(statics.halo){ statics.halo.material.depthWrite=false; dynRoot.add(statics.halo); }
+    // new / replanned path draws in from the AUV's vertex towards the destination
+    if(changedPath && routeMesh){ statics.drawIn={t0:performance.now(), dur:1100, meshes:[routeMesh, statics.halo].filter(Boolean)};
+      statics.drawIn.meshes.forEach(m=>m.geometry.setDrawRange(0,0)); }
+    statics.chev.material.color.setHex(rc); statics.routePts=nodePts.map(p=>W2T(p[0],p[1],NAV_H+0.07));
+    S.lastRouteNodes=st.route.nodes.slice(); S.lastRouteKey=rk; }
+  // final approach from the destination vertex to the exact waypoint/dock position (not a graph edge)
+  const lastV=nodePts[nodePts.length-1], tgt=st.route.points[st.route.points.length-1];
+  const ak=lastV&&tgt? lastV.join(',')+'>'+tgt.join(',') : '';
+  if(ak!==S.lastApproachKey){ if(statics.approach){ dynRoot.remove(statics.approach); statics.approach.geometry.dispose(); statics.approach=null; }
+    if(lastV && tgt && Math.hypot(tgt[0]-lastV[0], tgt[1]-lastV[1])>0.05){ statics.approach=dashedLine([lastV,tgt], NAV_H+0.07, 0xffffff, 0.18, 0.14, 0.9); dynRoot.add(statics.approach); }
+    S.lastApproachKey=ak; }
+  if(statics.approach) statics.approach.visible=S.layers.path;
+  if(routeMesh) routeMesh.visible=S.layers.path; if(statics.halo) statics.halo.visible=S.layers.path; statics.chev.visible=S.layers.path;
+  // a fresh LPA* replan pulses for a few seconds
+  statics.freshUntil = (st.plan && st.plan.algorithm==='LPA*' && st.route.kind==='lpa' && st.t - st.plan.t < 5) ? st.plan.t+5 : 0;
+  // Invalidated route (fades out)
+  const ik=st.invalidated? JSON.stringify(st.invalidated.points) : '';
+  if(ik!==S.lastInvKey){ if(invMesh){ disposeGroup(invMesh); dynRoot.remove(invMesh); invMesh=null; }
+    if(statics.invLabel){ dynRoot.remove(statics.invLabel); statics.invLabel=null; }
+    if(st.invalidated && st.invalidated.points.length>1){ invMesh=dashedTube(st.invalidated.points, NAV_H+0.04, 0.085, C.invalid, 0.9); dynRoot.add(invMesh);
+      const mp=st.invalidated.points[Math.floor(st.invalidated.points.length/2)]; statics.invLabel=screenLabel(label('\u2715 INVALIDATED ROUTE', '#fee2e2', 'rgba(120,16,24,0.88)', 0.5), 16);
+      statics.invLabel.position.copy(W2T(mp[0],mp[1],NAV_H+0.8)); dynRoot.add(statics.invLabel); }
+    S.lastInvKey=ik; }
+  if(invMesh && st.invalidated){ invMesh.userData.mat.opacity=Math.max(0.2, 0.95*(1-st.invalidated.age/8)); invMesh.visible=S.layers.path; if(statics.invLabel) statics.invLabel.visible=S.layers.path; }
+  // Certified return route
+  const cert=st.cert; const retPts=(cert && cert.enabled)? cert.path : [];
+  const rtk=JSON.stringify(retPts)+(cert&&cert.valid);
+  if(rtk!==S.lastRetKey){ if(retLine){ disposeGroup(retLine); dynRoot.remove(retLine); retLine=null; }
+    if(retPts && retPts.length>1){ retLine=dashedTube(retPts, NAV_H+0.22, 0.05, cert.valid? C.ret : C.retBad, 0.9, 0.45, 0.3); dynRoot.add(retLine);} S.lastRetKey=rtk; }
+  if(retLine) retLine.visible=S.layers.ret;
+  if(statics.dockRing){ statics.dockRing.material.color.setHex(cert && cert.enabled && !cert.valid? 0xf05252 : 0x34d399); }
+  // Waypoint progress
+  statics.wps.forEach((w,i)=>{ const done=i<st.leg.wp_index; const cur=!st.leg.returning && i===st.leg.wp_index;
+    w.gem.material.color.setHex(done?0x4ade80:(cur?0x67e8f9:0xe0f2fe)); w.gem.material.emissive.setHex(done?0x14532d:(cur?0x0891b2:0x0e7490)); w.gem.scale.setScalar(cur?1.25:1); w.lb.visible=!cur; });   // the GOAL tag names the active waypoint
+  // Placed obstacles
+  const ok=JSON.stringify(st.obstacles.user);
+  if(ok!==S.lastObsKey){ disposeGroup(obsGroup);
+    st.obstacles.user.forEach((o,i)=>{ const g=new THREE.Group(); g.position.copy(W2T(o.x,o.y,0));
+      const body=new THREE.Mesh(new THREE.SphereGeometry(Math.min(0.55,o.r*0.4),20,14), new THREE.MeshStandardMaterial({color:0xf97316, emissive:0x9a3412, emissiveIntensity:.5, roughness:.5}));
+      body.position.y=NAV_H; g.add(body);
+      const line=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,NAV_H,6), new THREE.MeshBasicMaterial({color:0x7c2d12})); line.position.y=NAV_H/2; g.add(line);
+      const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,2.2,8), new THREE.MeshStandardMaterial({color:0xe5e7eb})); pole.position.y=NAV_H+1.1; g.add(pole);
+      const fc=document.createElement('canvas'); fc.width=128; fc.height=80; const fx=fc.getContext('2d'); fx.fillStyle='#e11d2e'; fx.beginPath(); fx.moveTo(0,0); fx.lineTo(128,40); fx.lineTo(0,80); fx.fill();
+      fx.fillStyle='#fff'; fx.font='700 30px Segoe UI, sans-serif'; fx.textBaseline='middle'; fx.fillText(o.id.replace('obstacle_','OB'),8,41);
+      const flag=new THREE.Mesh(new THREE.PlaneGeometry(0.95,0.6), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(fc), transparent:true, side:THREE.DoubleSide}));
+      flag.position.set(0.5, NAV_H+1.9, 0); flag.name='flag'; g.add(flag);
+      const disk=new THREE.Mesh(new THREE.CircleGeometry(o.r,48), new THREE.MeshBasicMaterial({color:0xef4444, transparent:true, opacity:.28, depthWrite:false, side:THREE.DoubleSide})); disk.rotation.x=-Math.PI/2; disk.position.y=NAV_H+0.01; g.add(disk);
+      const infl=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({length:96},(_,k)=>new THREE.Vector3(o.inflated*Math.cos(k/96*Math.PI*2),NAV_H+0.02,o.inflated*Math.sin(k/96*Math.PI*2)))), new THREE.LineDashedMaterial({color:0xfb923c, dashSize:0.35, gapSize:0.25})); infl.computeLineDistances(); g.add(infl);
+      if(o.sonar_tracked){ const lb=label('sonar contact', '#ffedd5', 'rgba(80,25,5,0.8)', 0.5); lb.position.y=NAV_H+2.55; g.add(lb); }
+      obsGroup.add(g); });
+    S.lastObsKey=ok; }
+  // Moving vehicles (ROV / UUV) + tracker estimate
+  const mk=st.obstacles.moving.map(o=>o.id+o.active).join(',');
+  if(mk!==S.lastMovKey){ disposeGroup(movGroup);
+    st.obstacles.moving.forEach(o=>{ const g=new THREE.Group(); g.name=o.id;
+      const body=new THREE.Mesh(new THREE.BoxGeometry(o.r*1.25,0.9,o.r*0.95), new THREE.MeshStandardMaterial({color:0xfacc15, metalness:.2, roughness:.5})); g.add(body);
+      const frame=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(o.r*1.3,0.95,o.r*1.0)), new THREE.LineBasicMaterial({color:0x1f2937})); g.add(frame);
+      const top=new THREE.Mesh(new THREE.BoxGeometry(o.r*1.0,0.25,o.r*0.6), new THREE.MeshStandardMaterial({color:0xf8fafc})); top.position.y=0.55; g.add(top);
+      const ring=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({length:64},(_,k)=>new THREE.Vector3(o.r*Math.cos(k/64*Math.PI*2),-0.0,o.r*Math.sin(k/64*Math.PI*2)))), new THREE.LineBasicMaterial({color:0xfde047})); g.add(ring);
+      const arr=new THREE.ArrowHelper(new THREE.Vector3(1,0,0), new THREE.Vector3(0,0.6,0), 1, 0xfde047, 0.35, 0.2); arr.name='vel'; g.add(arr);
+      const lb=label(o.id.replace(/_/g,' '), '#fef9c3', 'rgba(60,45,5,0.85)', 0.6); lb.position.y=1.6; g.add(lb);
+      const trk=new THREE.Mesh(new THREE.RingGeometry(0.9,1,48), new THREE.MeshBasicMaterial({color:0x22d3ee, transparent:true, opacity:.5, side:THREE.DoubleSide})); trk.rotation.x=-Math.PI/2; trk.name='trk'; movGroup.add(trk); g.userData.trk=trk;
+      movGroup.add(g); });
+    S.lastMovKey=mk; }
+  st.obstacles.moving.forEach(o=>{ const g=movGroup.getObjectByName(o.id); if(!g) return; g.visible=o.active; g.position.copy(W2T(o.x,o.y,NAV_H));
+    const v=Math.hypot(o.vx,o.vy); const a=g.getObjectByName('vel'); if(v>1e-3){ a.visible=true; a.setDirection(new THREE.Vector3(o.vx,0,-o.vy).normalize()); a.setLength(0.6+v*5,0.35,0.2);} else a.visible=false;
+    const t=g.userData.trk; if(o.tracked && o.active){ t.visible=true; t.position.copy(W2T(o.tracked.x,o.tracked.y,NAV_H+0.05)); const r=o.r+Math.max(0.1,o.tracked.unc); t.scale.set(r,r,r);} else t.visible=false; });
+
+  // Thrusters: commanded (grey) vs effective = truth-health x command (physical thrust)
+  const th=st.thrusters, U=th.u_max, f=st.faults.actuator;
+  auv.userData.thr.forEach((t,i)=>{ const eff=th.effective[i]||0, cmd=th.cmd[i]||0; const sgn=eff>=0?1:-1;
+    t.arrow.setDirection(t.dir.clone().multiplyScalar(sgn)); t.arrow.setLength(0.12+0.6*Math.abs(eff)/U, 0.1, 0.06);
+    t.ghost.setDirection(t.dir.clone().multiplyScalar(cmd>=0?1:-1)); t.ghost.setLength(0.12+0.6*Math.abs(cmd)/U, 0.08, 0.05);
+    const faulty = f.active && f.thruster===i; const believed = st.health.mean[i] < st.health.threshold;
+    t.arrow.setColor(faulty? 0xf87171 : 0x67e8f9);
+    t.ductMat.emissive.setHex(faulty? 0xb91c1c : (believed? 0x92400e : 0x000000));
+    t.ductMat.emissiveIntensity = faulty? (0.6+0.4*Math.sin(performance.now()/180)) : 0.7;
+    t.blades.rotation.y += 0.02 + 0.5*Math.abs(eff)/U; });
+  // Sensors
+  const sens=st.sensors; const sonarBad=st.faults.sensor.sonar, navBad=st.faults.sensor.nav;
+  auv.userData.sonar.material.emissive.setHex(sonarBad?0xd97706:0x0891b2);
+  auv.userData.dvl.material.emissive.setHex(navBad?0xd97706:0x059669);
+  sonarRing.material.color.setHex(sonarBad?0xf59e0b:0x22d3ee); sonarRing.material.opacity=sonarBad?0.26:0.09;
+  // Dock beacon & d_safe ring
+  if(statics.beacon) statics.beacon.material.color.setHex((cert&&cert.enabled&&!cert.valid)?0xf05252:0x34d399);
+}
+
+// ------------------------------------------------------------------ HUD / panel
+const $=id=>document.getElementById(id);
+function fmt(v,d=1,u=''){ return (v===null||v===undefined)? '-' : (Number(v).toFixed(d)+(u?(' '+u):'')); }
+function updateGuide(){
+  const st=S.state; if(!st || !$('gObs')) return;
+  $('gObs').textContent=(st.obstacles.user.length+(st.closed_edges||[]).length);
+  $('gClosed').textContent=(st.closed_edges||[]).length;
+  $('gBlocked').textContent=st.blocked_edges.length+' of '+S.graph.edges.length;
+  $('gSel').textContent=S.selEdge? `${vlabel(S.selEdge.a)} \u2194 ${vlabel(S.selEdge.b)}` : (S.tool==='edge'? 'hover an edge':'-');
+  const p=st.plan; let ps='-';
+  if(st.route.unreachable && !st.route.nodes.length) ps='NO VALID ROUTE - holding';
+  else if(st.back_off_vertex!=null) ps='backing off to '+vlabel(st.back_off_vertex);
+  else if(p) ps=(p.algorithm==='LPA*'? 'LPA* ':'A* ')+(p.success? (st.route.kind==='lpa'?'replanned route':'route'):'no route')+' \u00b7 '+(st.running?'following':'paused');
+  $('gPlan').textContent=ps;
+}
+function updatePanel(st){
+  updateGuide();
+  const mb=$('modeBadge'); mb.textContent=st.finished? st.finished : st.mode; mb.style.background=st.finished==='DOCKED'?'#059669':(st.finished?'#b91c1c':(MODE_COL[st.mode]||'#334155'));
+  $('hudTime').innerHTML=`t = <b>${fmt(st.t,1)} s</b> &middot; ${st.running? (fmt(st.realtime_factor,1)+'&times; real time'):'paused'}`;
+  $('hudLeg').innerHTML=`Leg: <b>${st.leg.label||'-'}</b> &middot; speed ${fmt(st.auv.speed,2,'m/s')} &middot; ${st.method}`;
+  { const rn=st.route.nodes, W=S.graph.W; let len=0; const P=st.route.points; for(let i=0;i<P.length-1;i++) len+=Math.hypot(P[i+1][0]-P[i][0],P[i+1][1]-P[i][1]);
+    const v=i=>`v(${i%W},${Math.floor(i/W)})`;
+    const gp=st.graph_pos, onEdge = gp? `On edge <b>${v(gp.from)} &rarr; ${v(gp.to)}</b> (${Math.round(gp.frac*100)}%) in <b>${regionName(gp.to)}</b> &middot; ` : '';
+    $('hudNav').innerHTML = rn.length ? `${onEdge}next <b>${rn.length>1?v(rn[1]):'-'}</b> &rarr; goal <b>${v(rn[rn.length-1])}</b> (${regionName(rn[rn.length-1])}) &middot; ${rn.length-1} edges &middot; <b>${len.toFixed(1)} m</b> to go`
+                                    : '<span style="color:#fda4af">No valid graph route &middot; holding</span>'; }
+  // Certificate
+  const c=st.cert, box=$('certBox');
+  if(!c){ box.className='cert off'; box.textContent='Awaiting first planner cycle'; }
+  else if(!c.enabled){ box.className='cert off'; box.innerHTML='CERTIFICATE DISABLED<small>Baseline method without return gating</small>'; }
+  else if(c.valid){ box.className='cert ok'; box.innerHTML='&#10003; CERTIFIED SAFE RETURN<small>Collision-free, energy-sufficient path to dock</small>'; }
+  else { box.className='cert bad'; box.innerHTML='&#10007; RETURN NOT CERTIFIED<small>'+({insufficient_energy:'Insufficient energy margin',dock_path_blocked:'Dock path blocked',infeasible_thrust:'Thrust cannot overcome current'}[c.reason]||c.reason)+'</small>'; }
+  const avail = c? (c.remaining_wh - c.reserve_wh) : null;
+  $('cAvail').textContent=fmt(avail,2,'Wh'); $('cRet').textContent=c&&c.enabled? fmt(c.return_wh,2,'Wh'):'-';
+  $('cMargin').textContent=c? fmt(c.margin_wh,2,'Wh'):'-'; $('cMargin').style.color=c&&c.enabled? (c.margin_wh>=c.slack_wh?'#86efac':'#fda4af'):'';
+  $('cClear').textContent=c&&c.enabled? fmt(c.min_clearance,2,'m'):'-'; $('cEta').textContent=c&&c.enabled? fmt(c.eta_s,0,'s'):'-';
+  // Health
+  const h=st.health, f=st.faults.actuator, names=S.graph.thruster_names;
+  let html='';
+  for(let i=0;i<4;i++){ const m=h.mean[i]||0, p=h.p05[i]||0, tr=h.true[i]; const faulty=f.active&&f.thruster===i; const low=m<h.threshold;
+    const col= low? 'linear-gradient(90deg,#b45309,#f59e0b)' : 'linear-gradient(90deg,#0e7490,#22d3ee)';
+    html+=`<div class="thr"><span class="n ${faulty?'fault':''}" title="${names[i]}">${faulty?'&#9888; ':''}T${i+1} ${i<2?'fore':'aft'}</span>
+      <div class="bar"><i style="width:${(m*100).toFixed(1)}%;background:${col}"></i><b style="left:calc(${(p*100).toFixed(1)}% - 1px)"></b>${S.layers.truth?`<b style="left:calc(${(tr*100).toFixed(1)}% - 1px);background:#f472b6"></b>`:''}</div>
+      <span class="pct" style="color:${low?'#fcd34d':'#cbd5e1'}">${(m*100).toFixed(0)}%</span></div>`; }
+  $('thrusters').innerHTML=html; $('hSigma').textContent='σ = '+fmt(h.sigma,3);
+  $('truthNote').innerHTML=S.layers.truth? ' &middot; <span style="color:#f472b6">pink: simulator truth</span>':'';
+  let sh='';
+  sh+=`<span class="pill ${f.active?'bad':'ok'}">Actuators: ${f.active? ('FAULT T'+(f.thruster+1)+' '+Math.round(f.severity*100)+'% ('+f.profile+')') : (f.pending? 'fault scheduled @'+fmt(f.onset,0)+' s':'OK')}</span>`;
+  sh+=`<span class="pill ${st.faults.sensor.sonar?'bad':'ok'}">Sonar ${st.faults.sensor.sonar?'DEGRADED':'OK'} (${fmt(st.sensors.sonar_range,1)} m)</span>`;
+  sh+=`<span class="pill ${st.faults.sensor.nav?'bad':'ok'}">DVL/IMU ${st.faults.sensor.nav?'DEGRADED x'+fmt(st.sensors.nav_noise_factor,1):'OK'}</span>`;
+  if(f.detected) sh+=`<span class="pill bad">PF: fault detected</span>`;
+  $('sensors').innerHTML=sh;
+  // Battery
+  const b=st.battery; const soc=(b.soc||0)*100; $('socBar').style.width=soc.toFixed(1)+'%';
+  $('socBar').style.background= soc<35? 'linear-gradient(90deg,#b91c1c,#f87171)' : 'linear-gradient(90deg,#10b981,#34d399)';
+  $('resTick').style.left=`calc(${(100*b.reserve_wh/b.capacity_wh).toFixed(1)}% - 1px)`;
+  $('bSoc').innerHTML=fmt(soc,1,'%')+(b.degraded?' <span class="pill bad">DEGRADED</span>':'');
+  $('bRem').textContent=`${fmt(b.remaining_wh,1)} / ${fmt(b.reserve_wh,1)} Wh`;
+  $('bPow').textContent=fmt(b.power_w,0,'W')+(b.loss_multiplier>1?(' (x'+fmt(b.loss_multiplier,2)+')'):'');
+  const me=st.mission_energy; $('bReq').textContent=me.required_wh==null?'-':`${fmt(me.required_wh,2)} of ${fmt(me.available_wh,2)} Wh`;
+  $('bFeas').innerHTML=me.feasible==null?'-':(me.feasible?'<span style="color:#86efac">YES</span>':'<span style="color:#fda4af">NO</span>');
+  // Planner
+  const p=st.plan;
+  if(p){ $('pAlg').innerHTML=`<span style="color:${p.algorithm==='LPA*'?'#e9b8fb':'#a5f3fc'}">${p.algorithm}</span> @ ${fmt(p.t,1)} s`;
+    $('pReason').textContent=p.reason; $('pReason').title=p.reason;
+    $('pExp').innerHTML=p.expanded+(p.ref_expanded!=null?` <span style="color:var(--muted);font-weight:500">(full A*: ${p.ref_expanded})</span>`:'');
+    $('pAff').textContent=p.algorithm==='LPA*'? `${p.affected} / ${p.changed_edges}` : '-';
+    $('pTime').textContent=fmt(p.runtime_ms,2,'ms')+(p.match===true?'  ✓ = A* cost':'');
+    $('pCost').textContent=fmt(st.route.cost_wh,2,'Wh'); }
+  $('pCounts').textContent=`A* ${st.plan_counts.astar} · LPA* ${st.plan_counts.lpa}`;
+  $('pBlocked').textContent=st.blocked_nodes.length+' of '+(S.graph.W*S.graph.H);
+  $('pInfl').textContent=`${fmt(st.graph_clearance,2)} m / ${fmt(st.d_safe,2)} m`;
+  $('certAlg').textContent='';
+  // Events
+  $('events').innerHTML=st.events.slice().reverse().slice(0,5).map(e=>`<div class="ek-${e.kind}"><b>${e.t.toFixed(1)} s</b>${e.msg.replace(/</g,'&lt;')}</div>`).join('');
+  // Buttons
+  $('bStart').innerHTML = st.t>0 && !st.finished ? '&#9654; Resume' : '&#9654; Start';
+  $('bStart').disabled = st.running || !!st.finished; $('bPause').disabled = !st.running;
+  document.querySelectorAll('.spd').forEach(b=>b.classList.toggle('on', Math.abs(parseFloat(b.dataset.v)-st.speed)<1e-6));
+}
+
+function banner(cls, html, ms=4500){ const b=$('banner'); b.className=cls; b.innerHTML=html; b.style.display='block'; clearTimeout(banner._t); banner._t=setTimeout(()=>b.style.display='none', ms); }
+function toast(html, ms=3500){ const t=$('toast'); t.innerHTML=html; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.display='none', ms); }
+function planBanner(st){
+  const p=st.plan; if(!p) return; const key=p.algorithm+p.t+p.reason+p.expanded;
+  if(key===S.lastPlanKey) return; const first=S.lastPlanKey===''; S.lastPlanKey=key; if(first) return;
+  if(p.algorithm==='LPA*'){
+    banner(p.invalidated?'alarm':'lpa', (p.invalidated?'ROUTE INVALIDATED &rarr; ':'')+`LPA* INCREMENTAL REPLAN &middot; ${p.expanded} vertices re-expanded`+(p.ref_expanded!=null?` (full A*: ${p.ref_expanded})`:'')+` &middot; ${fmt(p.runtime_ms,1)} ms<br><span style="font-weight:500">${p.reason}</span>`);
+  } else banner('astar', `A* INITIAL PLAN &rarr; ${st.leg.label} &middot; ${p.expanded} vertices expanded &middot; ${fmt(p.cost_wh,2)} Wh`);
+}
+
+// ------------------------------------------------------------------ camera
+function setCam(mode, snap){
+  S.cam=mode; document.querySelectorAll('.cam').forEach(b=>b.classList.toggle('on', b.dataset.cam===mode));
+  const s=S.span||50;
+  if(mode==='overview'){ camera.position.set(-s*0.12, s*0.56, s*0.60); controls.target.set(0, NAV_H*0.5, -s*0.03); }
+  else if(mode==='top'){ camera.position.set(0, s*1.15, 0.01); controls.target.set(0,0,0); }
+  controls.update();
+}
+
+// ------------------------------------------------------------------ interaction (click-to-place via ray casting)
+const ray=new THREE.Raycaster(), mouse=new THREE.Vector2(); let downAt=null;
+function pickWorld(ev){
+  const r=renderer.domElement.getBoundingClientRect(); mouse.x=((ev.clientX-r.left)/r.width)*2-1; mouse.y=-((ev.clientY-r.top)/r.height)*2+1;
+  ray.setFromCamera(mouse, camera); const hit=new THREE.Vector3(); if(!navPlane || !ray.ray.intersectPlane(navPlane, hit)) return null;
+  return {x:hit.x+CX, y:-hit.z+CY, v:hit};
+}
+function nearestNode(x,y){ const G=S.graph; const gx=Math.max(0,Math.min(G.W-1,Math.round((x-G.x0)/G.cell))), gy=Math.max(0,Math.min(G.H-1,Math.round((y-G.y0)/G.cell))); return {gx,gy,x:G.x0+gx*G.cell,y:G.y0+gy*G.cell}; }
+function setTool(t){ S.tool = S.tool===t? 'none' : t; $('tAdd').classList.toggle('on', S.tool==='add'); $('tRemove').classList.toggle('on', S.tool==='remove'); $('tEdge').classList.toggle('on', S.tool==='edge');
+  const h=$('toolhint'); h.style.display=S.tool==='none'?'none':'block';
+  h.textContent= S.tool==='add'? 'Obstacle placement: click on the navigation graph (drag to orbit)' : S.tool==='remove'? 'Obstacle removal: click a placed obstacle'
+               : 'Edge mode: hover an edge to select it - click to close it - click a closed edge to restore it (drag still orbits, Esc exits)';
+  renderer.domElement.style.cursor='crosshair'; hover.visible=false; showEdgeHover(null); S.selEdge=null; updateGuide(); }
+renderer.domElement.addEventListener('pointerdown', ev=>{ downAt={x:ev.clientX,y:ev.clientY}; });
+renderer.domElement.style.cursor='crosshair';
+renderer.domElement.addEventListener('pointermove', ev=>{
+  const tip=$('tip'); if(!S.graph){return;} const p=pickWorld(ev);
+  const vr0=renderer.domElement.getBoundingClientRect();
+  if(p && S.tool==='edge'){ const e=edgeAt(p.x,p.y); S.selEdge=e; showEdgeHover(e); updateGuide();
+    if(!e){ tip.style.display='none'; return; }
+    const closed=((S.state||{}).closed_edges||[]).some(c=>(c[0]===e.a&&c[1]===e.b)||(c[0]===e.b&&c[1]===e.a));
+    tip.style.display='block'; tip.style.left=(ev.clientX-vr0.left+14)+'px'; tip.style.top=(ev.clientY-vr0.top+12)+'px';
+    const key=e.a+'-'+e.b; let extra=S.edgeInfo&&S.edgeInfoKey===key? S.edgeInfo : null;
+    tip.innerHTML=`<b>${closed?'Click to restore edge':'Click to block edge'}</b><br>${vlabel(e.a)} &harr; ${vlabel(e.b)}`
+      +(extra? `<br>cost ${vlabel(e.a)}&rarr;${vlabel(e.b)}: ${extra.cost_uv_j==null?'&infin;':extra.cost_uv_j+' J'} &middot; reverse: ${extra.cost_vu_j==null?'&infin;':extra.cost_vu_j+' J'}`
+              +(extra.on_route?'<br><span style="color:#67e8f9">on the current route</span>':'')+(extra.blocked_by_obstacle?'<br><span style="color:#fda4af">blocked by obstacle zone</span>':'') : '');
+    if(_edgeInfoKey!==key){ _edgeInfoKey=key; clearTimeout(_edgeInfoTimer); _edgeInfoTimer=setTimeout(async()=>{ try{ S.edgeInfo=await (await fetch(`/api/edge?a=${e.a}&b=${e.b}`)).json(); S.edgeInfoKey=key; }catch(err){} },120); }
+    return; }
+  if(p && S.tool==='none'){ const n=nearestNode(p.x,p.y);       // vertex coordinates on hover
+    if(Math.hypot(p.x-n.x,p.y-n.y)<0.45){ const idx=n.gy*S.graph.W+n.gx, bl=(S.state.blocked_nodes||[]).indexOf(idx)>=0;
+      tip.style.display='block'; tip.style.left=(ev.clientX-vr0.left+14)+'px'; tip.style.top=(ev.clientY-vr0.top+12)+'px';
+      tip.innerHTML=`<b>v(${n.gx},${n.gy})</b> &middot; ${regionName(idx)}<br>(${n.x.toFixed(1)}, ${n.y.toFixed(1)}) m &middot; ${bl?'<span style="color:#fda4af">blocked (inside obstacle zone)</span>':'free vertex'}<br><span style="color:#94a3b8">click to drop an obstacle here</span>`; }
+    else tip.style.display='none';
+    return; }
+  if(!p || S.tool==='none'){ tip.style.display='none'; hover.visible=false; return; }
+  const n=nearestNode(p.x,p.y); const r=parseFloat($('radius').value);
+  hover.visible = S.tool==='add'; hover.position.set(p.v.x, NAV_H+0.05, p.v.z); hover.scale.set(r,r,r);
+  const vr=renderer.domElement.getBoundingClientRect();
+  tip.style.display='block'; tip.style.left=(ev.clientX-vr.left+14)+'px'; tip.style.top=(ev.clientY-vr.top+12)+'px';
+  tip.innerHTML=`(${p.x.toFixed(1)}, ${p.y.toFixed(1)}) m &middot; nearest vertex v(${n.gx},${n.gy})`;
+});
+renderer.domElement.addEventListener('pointerleave', ()=>{ $('tip').style.display='none'; hover.visible=false; });
+renderer.domElement.addEventListener('pointerup', async ev=>{
+  if(!downAt) return; const moved=Math.hypot(ev.clientX-downAt.x, ev.clientY-downAt.y); downAt=null;
+  if(moved>6 || ev.button!==0) return;
+  const p=pickWorld(ev); if(!p) return;
+  if(S.tool==='none'){       // default: click anywhere -> dynamic obstacle; click an existing one -> remove it
+    const hit=((S.state||{}).obstacles||{user:[]}).user.find(o=>Math.hypot(o.x-p.x,o.y-p.y)<=o.r+0.4);
+    if(hit){ const res=await post('/api/obstacles',{op:'remove',id:hit.id});
+      toast(res.ok? `${hit.id.replace('obstacle_','OB')} removed &rarr; ${res.changed_edges} edge costs restored &rarr; LPA* replanned` : '<span style="color:#fda4af">'+(res.error||'Nothing removed')+'</span>'); }
+    else { const res=await post('/api/obstacles',{op:'add',x:p.x,y:p.y,radius:parseFloat($('radius').value)});
+      if(res.ok) toast(`&#128681; <b>${res.id.replace('obstacle_','OB')}</b> flagged at (${p.x.toFixed(1)}, ${p.y.toFixed(1)}) m near ${regionName(nearestNode(p.x,p.y).gy*S.graph.W+nearestNode(p.x,p.y).gx)} &rarr; ${res.blocked_vertices} vertices blocked`+(res.replanned?' &rarr; LPA* replanned':'')+(res.route_invalidated?' &middot; <span style="color:#fda4af">route invalidated</span>':''));
+      else toast('<span style="color:#fda4af">'+(res.error||'Could not place obstacle')+'</span>'); }
+    poll(true); return; }
+  if(S.tool==='edge'){ const e=edgeAt(p.x,p.y); if(!e){ toast('No graph edge under the cursor'); return; }
+    const closed=((S.state||{}).closed_edges||[]).some(c=>(c[0]===e.a&&c[1]===e.b)||(c[0]===e.b&&c[1]===e.a));
+    const res=await post('/api/edges',{op: closed?'unblock':'block', a:e.a, b:e.b});
+    if(!res.ok) toast('<span style="color:#fda4af">'+(res.error||'Edge request failed')+'</span>');
+    else if(closed) toast(`Edge ${vlabel(e.a)} &harr; ${vlabel(e.b)} restored`+(res.route_changed?' &rarr; route updated by LPA*':''));
+    else toast(`Edge ${vlabel(e.a)} &harr; ${vlabel(e.b)} closed`+(res.on_route? ' &middot; <span style="color:#fda4af">was on the route</span>':' &middot; not on the route')
+               +(res.back_off_vertex? ` &middot; AUV backs off to v(${res.back_off_vertex[0]},${res.back_off_vertex[1]})`:'')
+               +(res.route_found? (res.route_changed?' &rarr; LPA* found an alternative path':' &rarr; route unchanged') : ' &rarr; <span style="color:#fda4af">no valid route</span>'));
+    S.edgeInfoKey=''; _edgeInfoKey=''; poll(true); return; }
+  if(S.tool==='add'){ const res=await post('/api/obstacles',{op:'add',x:p.x,y:p.y,radius:parseFloat($('radius').value)});
+    if(res.ok) toast(`<b>${res.id}</b> placed at (${p.x.toFixed(1)}, ${p.y.toFixed(1)}) m &rarr; ${res.blocked_vertices} vertices blocked, ${res.changed_edges} edge costs changed`+(res.replanned?' &rarr; LPA* replanned':'')+(res.route_invalidated?' &middot; <span style="color:#fda4af">route invalidated</span>':''));
+    else toast('<span style="color:#fda4af">'+(res.error||'Could not place obstacle')+'</span>'); }
+  else if(S.tool==='remove'){ const res=await post('/api/obstacles',{op:'remove',x:p.x,y:p.y});
+    toast(res.ok? `Obstacle removed &rarr; ${res.changed_edges} edge costs restored &rarr; LPA* replanned` : '<span style="color:#fda4af">'+(res.error||'Nothing removed')+'</span>'); }
+  poll(true);
+});
+
+async function post(url, body){ try{ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); return await r.json(); }catch(e){ return {ok:false,error:String(e)}; } }
+$('bStart').onclick=()=>post('/api/control',{action:'start'}).then(()=>poll(true));
+$('bPause').onclick=()=>post('/api/control',{action:'pause'}).then(()=>poll(true));
+$('bReset').onclick=()=>post('/api/control',{action:'reset'}).then(()=>{ S.lastPlanKey=''; poll(true); });
+$('bClear').onclick=async()=>{ const r=await post('/api/obstacles',{op:'clear'}); const e=await post('/api/edges',{op:'clear'});
+  toast((r.removed||e.restored)? `Cleared ${r.removed||0} placed obstacle(s) and restored ${e.restored||0} closed edge(s) &rarr; LPA* replanned` : 'No operator obstacles to clear (scenario structures are never removed)'); poll(true); };
+document.querySelectorAll('.spd').forEach(b=>b.onclick=()=>post('/api/control',{action:'speed',value:parseFloat(b.dataset.v)}).then(()=>poll(true)));
+vp.appendChild($('panel')); $('bPanel').onclick=()=>{ $('panel').classList.toggle('open'); $('bPanel').classList.toggle('on'); };
+$('tAdd').onclick=()=>setTool('add'); $('tRemove').onclick=()=>setTool('remove'); $('tEdge').onclick=()=>setTool('edge');
+document.querySelectorAll('.cam').forEach(b=>b.onclick=()=>setCam(b.dataset.cam));
+document.querySelectorAll('.chip').forEach(c=>{ c.classList.toggle('on', !!S.layers[c.dataset.layer]); c.onclick=()=>{ S.layers[c.dataset.layer]=!S.layers[c.dataset.layer]; c.classList.toggle('on'); try{localStorage.setItem('auvLayers3', JSON.stringify(S.layers));}catch(e){} if(S.state){ updateScene(S.state); updatePanel(S.state);} }; });
+$('legendT').onclick=()=>{ const it=$('legendItems'); const hid=it.style.display==='none'; it.style.display=hid?'grid':'none'; $('legendArrow').innerHTML=hid?'&#9662;':'&#9652;'; };
+window.addEventListener('keydown', e=>{ if(e.key==='Escape' && S.tool!=='none') setTool(S.tool); if((e.key==='e'||e.key==='E') && !e.ctrlKey) setTool('edge'); if(e.key===' '){ e.preventDefault(); if(S.state) post('/api/control',{action:S.state.running?'pause':'start'}).then(()=>poll(true)); } });
+
+// ------------------------------------------------------------------ polling & render loop
+let polling=false;
+async function poll(force){
+  if(polling && !force) return; polling=true;
+  try{
+    const st=await (await fetch('/api/state',{cache:'no-store'})).json();
+    if(st.version!==S.version){ const G=await (await fetch('/api/graph',{cache:'no-store'})).json(); S.graph=G; S.version=G.version; buildWorld(G); setupDynamic(G); S.lastPlanKey=''; }
+    S.state=st; updateScene(st); updatePanel(st); planBanner(st);
+    const nowW=performance.now(); const B=S.poseBuf||(S.poseBuf=[]);
+    if(!B.length || B[B.length-1].t!==st.t){ B.push({w:nowW, t:st.t, x:st.auv.x, y:st.auv.y, psi:st.auv.psi}); if(B.length>40) B.shift(); }
+    if(st.finished && !S._finShown){ S._finShown=true; banner(st.finished==='DOCKED'?'ok':'alarm', st.finished==='DOCKED'? 'MISSION COMPLETE &middot; VEHICLE DOCKED SAFELY' : st.finished, 8000); }
+    if(!st.finished) S._finShown=false;
+    $('err').style.display='none';
+  }catch(e){ $('err').style.display='block'; $('err').textContent='Connection to simulation server lost - retrying...'; }
+  polling=false;
+}
+setInterval(()=>poll(false), 100);
+
+const clock=new THREE.Clock();
+let lastFrame=0;
+function animate(now){
+  requestAnimationFrame(animate);
+  if(now-lastFrame < QUALITY.frameMs) return;     // frame cap keeps CPU free for the simulation
+  lastFrame=now;
+  const dt=Math.min(clock.getDelta(),0.1); const st=S.state;
+  if(st && auv){
+    // Render the simulated pose ~150 ms in the past, interpolated between recorded simulator states:
+    // smooth motion that never departs from the actual trajectory (no prediction, no extrapolation).
+    let tx=st.auv.x, ty=st.auv.y, tp=st.auv.psi; const B=S.poseBuf||[], rw=performance.now()-150;
+    let onGraph=false;
+    if(B.length>=2 && st.running){ let i=B.length-1; while(i>0 && B[i-1].w>rw) i--;
+      if(i>0 && B[i].w>=rw){ const a=B[i-1], b=B[i], f=Math.max(0,Math.min(1,(rw-a.w)/Math.max(1,b.w-a.w)));
+        tx=a.x+(b.x-a.x)*f; ty=a.y+(b.y-a.y)*f; let dp=b.psi-a.psi; dp=Math.atan2(Math.sin(dp),Math.cos(dp)); tp=a.psi+dp*f; } }
+    const phys={x:tx, y:ty};
+    // Graph-walk display: the AUV is drawn at its position ON THE GRAPH (real position projected onto the
+    // current route edge) and only ever moves along route edges, through every vertex.
+    const gpw=st.graph_pos; const gw=S.gw||(S.gw={});
+    if(S.layers.graphwalk && !st.finished && (gpw || gw.pt)){
+      const G=S.graph, W=G.W, cell=G.cell, vx=i=>[G.x0+(i%W)*cell, G.y0+Math.floor(i/W)*cell];
+      const adj=(a,b)=>a!==b && Math.abs(a%W-b%W)<=1 && Math.abs(Math.floor(a/W)-Math.floor(b/W))<=1;
+      if(gpw){
+        let nodes=st.route.nodes.slice(); if(nodes.indexOf(gpw.from)<0) nodes=[gpw.from].concat(nodes);
+        const key=nodes.join(',');
+        if(gw.key!==key){
+          // Route changed: finish the current edge to a shared/adjacent vertex, then join the new route (only real edges).
+          let prefix=[], pedges=[];
+          if(gw.pt && gw.edge){ const [ea,eb]=gw.edge, R0=nodes[0]; let e=null;
+            if(ea===R0||eb===R0) e=R0; else if(adj(ea,R0)) e=ea; else if(adj(eb,R0)) e=eb;
+            if(e!==null){ const pe=vx(e); if(Math.hypot(gw.pt.x-pe[0], gw.pt.y-pe[1])>1e-3){ prefix.push([gw.pt.x,gw.pt.y]); pedges.push([ea,eb]); }
+              if(e!==R0){ prefix.push(pe); pedges.push([e,R0]); } } }
+          gw.prefix=prefix; gw.pedges=pedges; gw.nodes=nodes; gw.key=key;
+          gw.s = prefix.length? 0 : null; }
+        const P=gw.prefix.concat(gw.nodes.map(vx)), segE=gw.pedges.concat(gw.nodes.slice(0,-1).map((n,k)=>[n,gw.nodes[k+1]]));
+        const cum=[0]; for(let i=1;i<P.length;i++) cum.push(cum[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
+        const pl=gw.prefix.length, fi=pl+gw.nodes.indexOf(gpw.from);
+        const sT=cum[fi]+gpw.frac*((cum[fi+1]-cum[fi])||0);
+        if(gw.s===null || gw.s===undefined){                    // no usable prefix: start at the projection on the route
+          gw.s=sT; }
+        const vmax=Math.max(0.9, 1.7*(st.auv.speed||0))*Math.max(st.speed||1,0.5), ds=(sT-gw.s)*(1-Math.exp(-dt*6));
+        gw.s += Math.max(-vmax*dt, Math.min(vmax*dt, ds));
+        gw.s=Math.max(0, Math.min(cum[cum.length-1], gw.s));
+        let i=0; while(i<cum.length-2 && cum[i+1]<gw.s) i++;
+        const L=(cum[i+1]-cum[i])||1, f=(gw.s-cum[i])/L;
+        gw.pt={x:P[i][0]+(P[i+1][0]-P[i][0])*f, y:P[i][1]+(P[i+1][1]-P[i][1])*f, h:Math.atan2(P[i+1][1]-P[i][1], P[i+1][0]-P[i][0])};
+        gw.edge=segE[i];
+      }
+      tx=gw.pt.x; ty=gw.pt.y; tp=gw.pt.h; onGraph=true;
+    } else if(S.gw) S.gw.key=null;
+    if(!disp.init){ disp.x=tx; disp.y=ty; disp.psi=tp; disp.init=true; }
+    const k=onGraph? 1 : 1-Math.exp(-dt*18); disp.x+=(tx-disp.x)*k; disp.y+=(ty-disp.y)*k;
+    let dpsi=tp-disp.psi; dpsi=Math.atan2(Math.sin(dpsi),Math.cos(dpsi)); disp.psi+=dpsi*(1-Math.exp(-dt*(onGraph?7:18)));
+    if(statics.physGhost){ statics.physGhost.visible = S.layers.truth && onGraph; statics.physGhost.position.copy(W2T(phys.x, phys.y, NAV_H+0.35)); }
+    auv.position.copy(W2T(disp.x, disp.y, NAV_H+0.35)); auv.rotation.set(0, disp.psi, 0);
+    auv.position.y += 0.04*Math.sin(performance.now()/700);
+    if(statics.auvShadow){ statics.auvShadow.position.copy(W2T(disp.x,disp.y,0.06+seabedHeight(disp.x,disp.y,S.zones||[]))); }
+    // navigation strobe + stern light blink
+    if(auv.userData.strobe){ const on=(performance.now()%1400)<120; auv.userData.strobe.visible=on; }
+    // thruster wash bubbles proportional to physical (effective) thrust
+    if(statics.bubbles && st.running){ const bb=statics.bubbles, ud=bb.userData, pa=bb.geometry.attributes.position;
+      auv.updateMatrixWorld(); auv.userData.thr.forEach((t,i)=>{ const f=Math.abs(st.thrusters.effective[i]||0)/st.thrusters.u_max; if(Math.random()>f*1.4) return;
+        const wp=new THREE.Vector3(); t.tg.getWorldPosition(wp); const j=ud.next; ud.next=(ud.next+1)%ud.life.length;
+        pa.setXYZ(j, wp.x+(Math.random()-0.5)*0.1, wp.y, wp.z+(Math.random()-0.5)*0.1); ud.life[j]=1.6;
+        const sgn=(st.thrusters.effective[i]||0)>=0?-1:1; const wd=t.dir.clone().applyQuaternion(auv.quaternion).multiplyScalar(0.5*sgn);
+        ud.vel[j*3]=wd.x; ud.vel[j*3+1]=0.35; ud.vel[j*3+2]=wd.z; }); }
+    if(statics.bubbles){ const bb=statics.bubbles, ud=bb.userData, pa=bb.geometry.attributes.position;
+      for(let j=0;j<ud.life.length;j++){ if(ud.life[j]<=0) continue; ud.life[j]-=dt; if(ud.life[j]<=0){ pa.setXYZ(j,0,-999,0); continue; }
+        pa.setXYZ(j, pa.getX(j)+ud.vel[j*3]*dt, pa.getY(j)+ud.vel[j*3+1]*dt, pa.getZ(j)+ud.vel[j*3+2]*dt); ud.vel[j*3]*=0.97; ud.vel[j*3+2]*=0.97; }
+      pa.needsUpdate=true; }
+    // replanned-path draw-in and ghost fade-out
+    if(statics.drawIn){ const f=Math.min(1,(performance.now()-statics.drawIn.t0)/statics.drawIn.dur), e=1-Math.pow(1-f,3);
+      statics.drawIn.meshes.forEach(m=>{ const n=m.geometry.index? m.geometry.index.count : m.geometry.attributes.position.count; m.geometry.setDrawRange(0, Math.floor(n*e/3)*3); });
+      if(f>=1){ statics.drawIn.meshes.forEach(m=>m.geometry.setDrawRange(0,Infinity)); statics.drawIn=null; } }
+    if(statics.ghost){ const f=(performance.now()-statics.ghostT)/1400; statics.ghost.material.opacity=Math.max(0,0.75*(1-f)); statics.ghost.material.color.setHex(0x94a3b8);
+      if(f>=1){ dynRoot.remove(statics.ghost); statics.ghost.geometry.dispose(); statics.ghost=null; } }
+    if(statics.sediment){ statics.sediment.rotation.y=Math.sin(performance.now()/9000)*0.01; }
+    const gp=st.graph_pos;
+    if(gp && statics.gpos){ const tgt=W2T(gp.x, gp.y, NAV_H+0.1); if(!statics.gposDisp) statics.gposDisp=tgt.clone(); statics.gposDisp.lerp(tgt, 1-Math.exp(-dt*10));
+      statics.gpos.position.copy(statics.gposDisp); statics.gposRing.position.copy(statics.gposDisp); statics.gposRing.scale.setScalar(1+0.15*Math.sin(performance.now()/250));
+      const pa=statics.tether.geometry.attributes.position; pa.setXYZ(0, statics.gposDisp.x, statics.gposDisp.y, statics.gposDisp.z); pa.setXYZ(1, auv.position.x, auv.position.y-0.3, auv.position.z); pa.needsUpdate=true; statics.tether.computeLineDistances(); }
+    if(statics.curEdge){ statics.curEdge.material.opacity=0.35+0.3*(0.5+0.5*Math.sin(performance.now()/300)); }
+    sonarRing.position.copy(W2T(disp.x,disp.y,NAV_H+0.01)); const sr=st.sensors.sonar_range||25; sonarRing.scale.set(sr,sr,1);
+    dsafeRing.position.copy(W2T(disp.x,disp.y,NAV_H+0.04)); const ds=st.d_safe||2; dsafeRing.scale.set(ds,1,ds);
+    measDot.visible=S.layers.truth && st.auv.mx!=null; if(measDot.visible) measDot.position.copy(W2T(st.auv.mx, st.auv.my, NAV_H+0.9));
+    if(S.cam==='follow'){ const back=new THREE.Vector3(-Math.cos(disp.psi)*9, 6, Math.sin(disp.psi)*9); const tgt=W2T(disp.x,disp.y,NAV_H);
+      camera.position.lerp(tgt.clone().add(back), 0.06); controls.target.lerp(tgt, 0.12); }
+    if(statics.beacon) statics.beacon.scale.setScalar(1+0.25*Math.sin(performance.now()/300));
+    const tt=performance.now()/1000; swayUniform.value=tt;
+    sun.intensity=0.78+0.05*Math.sin(tt*1.7)+0.025*Math.sin(tt*4.3);          // gentle caustic flicker
+    if(statics.snow){ const a=statics.snow.geometry.attributes.position; for(let i=0;i<a.count;i++){ let y=a.getY(i)-dt*0.12; if(y<0) y+=16; a.setY(i,y); } a.needsUpdate=true; }
+    // direction chevrons flowing along the current route
+    const P=statics.routePts; let n=0;
+    if(P && P.length>1 && S.layers.path){ const gap=1.8, off=(tt*1.6)%gap; let acc=0;
+      const M4=new THREE.Matrix4(), q=new THREE.Quaternion(), one=new THREE.Vector3(1,1,1), X=new THREE.Vector3(1,0,0);
+      for(let i=0;i<P.length-1 && n<80;i++){ const a=P[i], b=P[i+1], L=a.distanceTo(b); if(L<1e-4) continue; const dir=b.clone().sub(a).normalize(); q.setFromUnitVectors(X,dir);
+        let s0=(gap-((acc-off)%gap+gap)%gap)%gap; for(let s=s0;s<L && n<80;s+=gap){ M4.compose(a.clone().addScaledVector(dir,s).setY(NAV_H+0.08),q,one); statics.chev.setMatrixAt(n++,M4); } acc+=L; } }
+    statics.chev.count=n; statics.chev.instanceMatrix.needsUpdate=true;
+    if(statics.halo){ const fresh=statics.freshUntil && st.t<statics.freshUntil; statics.halo.material.opacity= fresh? 0.18+0.22*(0.5+0.5*Math.sin(tt*7)) : 0.16; }
+    if(statics.goalNode){ statics.goalNode.scale.setScalar(1+0.18*Math.sin(tt*3)); }
+    const closeUp = camera.position.distanceTo(auv.position) < 16; auv.userData.thr.forEach(t=>t.lb.visible=closeUp);
+  }
+  controls.update();
+  const r0=performance.now(); renderer.render(scene, camera); const rms=performance.now()-r0;
+  QUALITY.ema = QUALITY.ema*0.95 + rms*0.05;
+  if(!QUALITY.lite){ QUALITY.slow = QUALITY.ema>28 ? QUALITY.slow+1 : 0; if(QUALITY.slow>90) setLiteQuality(); }
+}
+function setLiteQuality(){       // automatic fallback for slow graphics; scene content and data are unchanged
+  QUALITY.lite=true; QUALITY.frameMs=100; renderer.setPixelRatio(0.6); resize();
+  (statics.shafts||[]).forEach(o=>o.visible=false); if(statics.snow) statics.snow.visible=false; statics.snow=null;
+  if(auv && auv.userData.head){ auv.userData.head.visible=false; }
+  const q=document.getElementById('qualityNote'); if(q) q.textContent='Rendering: lite mode (slow graphics detected).';
+}
+resize(); poll(true); requestAnimationFrame(animate);
+if(QUALITY.lite){ const q=document.getElementById('qualityNote'); if(q) q.textContent='Rendering: lite mode (software WebGL, no GPU).'; }
+window.__auv = {S, post, poll, pickWorld, camera, renderer, W2T, controls, QUALITY, disp};   // test/debug hook
+</script>
+</body>
+</html>

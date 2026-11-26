@@ -1,0 +1,70 @@
+name: "S5 — Multiple Dynamic Obstacles at Asymmetric Speeds"
+description: "Dense operational theater containing three simultaneous dynamic obstacles: a fast crossing survey ROV, a slow tethered subsea package, and an oscillating support ROV. Compares healthy and degraded collision avoidance performance."
+
+simulation:
+  dt: 0.1
+  total_time: 140.0
+  seed: 505
+  init_x: 2.0
+  init_y: 2.0
+  init_psi: 0.1
+  dock_x: 0.0
+  dock_y: 0.0
+  dock_radius: 1.2
+
+battery:
+  capacity_wh: 55.0
+  initial_soc: 0.95
+  reserve_fraction: 0.20
+  p_hotel: 25.0
+  k_thrust: 0.85
+
+current:
+  v_base_x: 0.22
+  v_base_y: 0.15
+  gust_tau: 7.0
+  gust_sigma: 0.05
+
+fault:
+  fault_type: "abrupt"
+  onset_time: 25.0
+  primary_thruster: 2
+  severity: 0.50
+
+waypoints:
+  - [12.0, 5.0]
+  - [28.0, 8.0]
+  - [44.0, 10.0]
+
+structures:
+  - [20.0, 7.0, 1.5, "wellhead"]
+
+dynamic_obstacles:
+  - id: "fast_survey_rov"
+    radius: 1.3
+    x: 20.0
+    y: -3.0
+    vx: 0.0
+    vy: 0.45
+    motion_type: "constant_velocity"
+    active_from: 10.0
+
+  - id: "crane_tether_load"
+    radius: 1.8
+    x: 32.0
+    y: 14.0
+    vx: 0.0
+    vy: -0.25
+    motion_type: "constant_velocity"
+    active_from: 15.0
+
+  - id: "oscillating_crawler"
+    radius: 1.2
+    x: 10.0
+    y: 6.0
+    vx: 0.10
+    vy: 0.0
+    motion_type: "sinusoidal"
+    active_from: 0.0
+    sin_amplitude: 2.5
+    sin_period: 18.0

@@ -1,0 +1,4 @@
+pybullet>=3.2.5
+numpy>=1.22.0
+matplotlib>=3.5.0
+pytest>=7.0.0
